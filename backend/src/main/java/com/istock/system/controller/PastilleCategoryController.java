@@ -28,7 +28,9 @@ public class PastilleCategoryController {
     public record CategoryName(@NotBlank @Size(max = 60) String name) {}
 
     @GetMapping
-    public List<PastilleCategoryRepository.CategoryRow> list() { return categories.listWithUsage(); }
+    public List<PastilleCategoryRepository.CategoryRow> list() {
+        return categories.listWithUsage();
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

@@ -15,10 +15,16 @@ public class PastilleCategory {
     @Column(nullable = false, unique = true)
     private String normalizedName;
 
-    public Long getId() { return id; }
-    public String getName() { return name; }
+    public Long getId() {
+        return id;
+    }
+    public String getName() {
+        return name;
+    }
     @JsonIgnore
-    public String getNormalizedName() { return normalizedName; }
+    public String getNormalizedName() {
+        return normalizedName;
+    }
 
     public void rename(String name) {
         this.name = name.strip().replaceAll("\\s+", " ");
