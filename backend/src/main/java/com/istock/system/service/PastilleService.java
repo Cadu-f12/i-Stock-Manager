@@ -100,14 +100,14 @@ public class PastilleService {
     private void updateCategory(Pastille pastille, CategorySelection selection) {
         if (selection == null) return;
         pastille.setCategory(selection.id() == null ? null : categories.findById(selection.id())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Categoria não encontrada.")));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Category not found.")));
     }
 
     private void updateSuppliers(Pastille pastille, Set<Long> supplierIds) {
         if (supplierIds == null) return;
         List<Supplier> suppliers = supplierRepository.findAllById(supplierIds);
         if (suppliers.size() != supplierIds.size()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Fornecedor não encontrado.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Supplier not found.");
         }
         pastille.getSuppliers().clear();
         pastille.getSuppliers().addAll(suppliers);

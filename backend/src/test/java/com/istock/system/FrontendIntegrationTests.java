@@ -159,6 +159,48 @@ class FrontendIntegrationTests {
     }
 
     @Test
+    void userAdministrationPreservesAccountRules() throws Exception {
+        String token = createRouteTestSession("rules-admin@example.com", "ADMIN");
+        User admin = users.findByEmail("rules-admin@example.com").orElseThrow();
+        String body = """
+                {"name":" Rule User ","email":" Rules-User@Example.com ","active":true,"role":"Operator","password":"password123"}
+                """;
+        Result created = request("POST", "/users", token, body);
+        assertEquals(201, created.statusCode(), created.body());
+        var view = json.readTree(created.body());
+        assertEquals(Set.of("id", "name", "email", "active", "role"), view.propertyNames());
+        assertEquals("rules-user@example.com", view.get("email").asText());
+        long id = view.get("id").asLong();
+        User saved = users.findById(id).orElseThrow();
+        assertTrue(encoder.matches("password123", saved.getPassword()));
+        assertNotEquals("password123", saved.getPassword());
+        assertEquals(409, request("POST", "/users", token, body).statusCode());
+
+        String update = """
+                {"name":"Rule User","email":"rules-user@example.com","active":true,"role":"Operator"}
+                """;
+        assertEquals(200, request("PUT", "/users/" + id, token, update).statusCode());
+        assertTrue(encoder.matches("password123", users.findById(id).orElseThrow().getPassword()));
+        String emptyPassword = update.replace("}", ",\"password\":\"\"}");
+        assertEquals(200, request("PUT", "/users/" + id, token, emptyPassword).statusCode());
+        assertTrue(encoder.matches("password123", users.findById(id).orElseThrow().getPassword()));
+        assertEquals(400, request("POST", "/users", token,
+                body.replace("Rules-User@Example.com", "short@example.com").replace("password123", "short")).statusCode());
+        assertEquals(400, request("POST", "/users", token,
+                body.replace("Rules-User@Example.com", "long@example.com").replace("password123", "é".repeat(37))).statusCode());
+        assertEquals(400, request("POST", "/users", token, body.replace("Operator", "Invalid")).statusCode());
+
+        String self = """
+                {"name":"Admin","email":"rules-admin@example.com","active":false,"role":"Admin"}
+                """;
+        assertEquals(409, request("PUT", "/users/" + admin.getId(), token, self).statusCode());
+        String demotion = self.replace("false", "true").replace("\"role\":\"Admin\"", "\"role\":\"Operator\"");
+        assertEquals(409, request("PUT", "/users/" + admin.getId(), token, demotion).statusCode());
+        assertEquals(409, request("DELETE", "/users/" + admin.getId(), token, null).statusCode());
+        assertEquals(200, request("DELETE", "/users/" + id, token, null).statusCode());
+    }
+
+    @Test
     void openApiShowsCanonicalCrudAndKeepsOtherDomains() throws Exception {
         var response = request("GET", "/v3/api-docs", null, null);
         assertEquals(200, response.statusCode(), response.body());

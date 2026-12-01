@@ -11,9 +11,11 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 public record SupplierRequestDTO (
-        @Positive Long id,
-        @NotBlank @Size(max = 120) String name,
-        @NotBlank @Size(max = 120) String contact,
+        @Positive(message = "must be greater than 0") Long id,
+        @NotBlank(message = "must not be blank")
+        @Size(max = 120, message = "size must be between {min} and {max}") String name,
+        @NotBlank(message = "must not be blank")
+        @Size(max = 120, message = "size must be between {min} and {max}") String contact,
         Boolean isActive,
         List<PastilleListDTO> pastilles
 ) {

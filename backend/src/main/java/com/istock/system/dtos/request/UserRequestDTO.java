@@ -10,11 +10,14 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 public record UserRequestDTO(
-        @NotBlank @Pattern(regexp = "Admin|Operator") String role,
-        @NotBlank @Size(max = 120) String name,
-        @NotBlank @Size(max = 60) String email,
+        @NotBlank(message = "must not be blank")
+        @Pattern(regexp = "Admin|Operator", message = "must match \"{regexp}\"") String role,
+        @NotBlank(message = "must not be blank")
+        @Size(max = 120, message = "size must be between {min} and {max}") String name,
+        @NotBlank(message = "must not be blank")
+        @Size(max = 60, message = "size must be between {min} and {max}") String email,
         @JsonProperty("password")
         String password,
         @JsonProperty("isActive")
-        @NotNull Boolean isActive
+        @NotNull(message = "must not be null") Boolean isActive
 ) {}

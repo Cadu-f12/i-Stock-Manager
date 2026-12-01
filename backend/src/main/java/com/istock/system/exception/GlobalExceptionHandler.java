@@ -2,18 +2,40 @@ package com.istock.system.exception;
 
 import com.istock.system.dtos.response.ApiError;
 import com.istock.system.dtos.response.FieldError;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    public ResponseEntity<?> staleUpdate() {
+        return ResponseEntity.status(409).body(Map.of("message",
+                "Stock was changed by another operation. Refresh the data and try again."));
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<?> status(ResponseStatusException exception) {
+        String message = exception.getReason() == null
+                ? "The operation could not be completed."
+                : exception.getReason();
+        return ResponseEntity.status(exception.getStatusCode()).body(Map.of("message", message));
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<?> conflict() {
+        return ResponseEntity.status(409).body(Map.of("message",
+                "The record already exists or is linked to stock movements. Check the data or deactivate the user."));
+    }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> handleMethodArgumentNotValid(

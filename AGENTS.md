@@ -59,9 +59,9 @@ Para alto impacto, aprofunde dependências, compatibilidade, migração e regres
 - `Pastilles.tsx`: produtos, categorias, movimentações e histórico. A rota `/pastilles/categories` usa DTOs e `PastilleCategoryService`; erros de domínio seguem `ApiError`.
 - `Users.tsx`/`usersData.ts`: gestão administrativa; `Reports.tsx`/`reportData.ts`: agregações do estoque recebido.
 - `backend/src/main/java/com/istock/system/security`: JWT, login e autorização.
-- `admin/AdminUserService` e `ApiErrors`: regras de usuários e erros da API atual.
+- `service/UserService`: regras de usuários; `exception/GlobalExceptionHandler`: tratamentos globais de erros dos controladores.
 - `MovementsController` e `MovementService`: a API de pastilhas registra movimentos por motivo ativo, identifica o autor pela sessão e bloqueia a pastilha durante a atualização. O contrato não recebe a versão vista pelo cliente.
-- `controller/UserController` e `service/UserService`: API de domínio `/users`, com aliases em `/user`, usando as regras administrativas.
+- `controller/UserController`: API de domínio `/users`, com aliases em `/user`, usando as regras do `UserService`.
 - `entities`, `repository`, `seed/DatabaseSeeder`: modelo legado, usuários compartilhados e dados iniciais.
 - `backend/src/main/resources`, `compose.yaml`, Dockerfiles e `scripts/start-local.ps1`: configuração, perfis e execução.
 
@@ -74,6 +74,8 @@ Para alto impacto, aprofunde dependências, compatibilidade, migração e regres
 
 ### Rotas de domínio
 
+- Escreva em inglês as mensagens de erro produzidas pela API, incluindo as mensagens de validação dos campos.
+
 - Cadastros e edições de fabricantes e fornecedores exigem nome e contato não vazios com até 120 caracteres e IDs informados positivos; buscas antigas aceitam somente nome. Login exige e-mail e senha não vazios. As falhas de Jakarta Validation retornam HTTP 400 em `ApiError` com código `VALIDATION_ERROR`.
 - `/manufacturers`, `/suppliers` e `/users` usam GET/POST na coleção e GET/PUT/DELETE em `/{id}`. As rotas singulares anteriores, inclusive as buscas por POST, continuam disponíveis como aliases de compatibilidade fora do OpenAPI. Os aliases de CRUD compartilham handlers com as rotas canônicas. O frontend usa os caminhos plurais nos cadastros de fabricantes e fornecedores, e o proxy Vite aceita os caminhos novos e anteriores.
 
@@ -82,7 +84,8 @@ Para alto impacto, aprofunde dependências, compatibilidade, migração e regres
 - `JwtConfig/JwtService`: HS256, chave Base64 de exatamente 32 bytes, validação de emissor e tempo; subject por e-mail. Validade configurada atualmente em 900 segundos.
 - `SecurityConfig`: `/api/public/**` público; `/api/admin/**`, `/users`/`/users/**` e `/user`/`/user/**` exigem ADMIN; Swagger UI e OpenAPI são públicos; demais requisições exigem autenticação. Contas e autoridades são relidas do banco em cada JWT.
 - Senhas usam BCrypt e nunca são retornadas: `User.password` é somente de entrada e `UserView` não a inclui.
-- `AdminUserService`: papéis externos `Admin`/`Operator`, internos `ADMIN`/`OPERATOR`; e-mail normalizado e único sem diferenciar caixa; nome até 120, e-mail até 60, status obrigatório. Senha nova tem mínimo de 8 caracteres e máximo de 72 bytes UTF-8; vazia/ausente na edição mantém a anterior.
+- `UserService`: papéis externos `Admin`/`Operator`, internos `ADMIN`/`OPERATOR`; e-mail normalizado e único sem diferenciar caixa; nome até 120, e-mail até 60, status obrigatório. Senha nova tem mínimo de 8 caracteres e máximo de 72 bytes UTF-8; vazia/ausente na edição mantém a anterior.
+- As operações de gravação e exclusão de usuários são transacionais no `UserService`; a unicidade do e-mail também é garantida pela restrição do banco. Não serializar todas as requisições com `synchronized`.
 - Em `/users` e nos aliases `/user`, impedir autoexclusão, autodesativação e remoção do próprio papel Admin.
 - `api.ts`: token em `sessionStorage` sob `istock.accessToken`; JSON e Bearer centralizados; login não envia Bearer. Em 401, limpar somente o token ainda correspondente à requisição; 403 não encerra sessão.
 - `AuthGate`: revalidar ao focar e a cada minuto, desmontar a área autenticada e descartar seus dados ao sair ou expirar. Logout não revoga token no servidor; troca de senha também não implementa revogação.

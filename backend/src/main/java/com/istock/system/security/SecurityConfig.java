@@ -54,7 +54,7 @@ public class SecurityConfig {
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(token -> {
                             var user = users.loadUserByUsername(token.getSubject());
-                            if (!user.isEnabled()) throw new org.springframework.security.authentication.DisabledException("Conta inativa.");
+                            if (!user.isEnabled()) throw new org.springframework.security.authentication.DisabledException("Account is inactive.");
                             return new org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken(
                                     token, user.getAuthorities(), user.getUsername());
                         }))

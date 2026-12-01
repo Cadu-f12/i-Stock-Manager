@@ -24,9 +24,8 @@ backend/
   src/main/java/com/istock/system/
     BackendApplication.java   Entrada Spring Boot
     security/                 Login, JWT, BCrypt e autorização
-    admin/                    Regras de contas e erros de domínio
     controller/UserController.java  API de domínio /users e aliases /user
-    service/UserService.java        Serviço legado de usuários
+    service/UserService.java        Regras e administração de usuários
     entities/, repository/    Usuários e modelo legado de pastilhas
     dtos/                     DTOs de autenticação e modelo legado
     seed/DatabaseSeeder.java  Dados de desenvolvimento com --seed
@@ -218,7 +217,9 @@ Corpos e respostas são JSON. Login público; demais chamadas exigem `Authorizat
 
 As respostas de usuários têm `{id,name,email,active,role}` e não incluem senha. Os aliases `/user` usam as mesmas validações e respostas.
 
-`ApiErrors` converte validações em 400, ausências em 404 e conflitos de saldo, categoria, duplicidade ou versão em 409, com `{message}`. A segurança responde 401/403 com `{status,error,message}`. O cliente trata também indisponibilidade 502/503/504 e falha de rede. Em 409, recarregue o estoque antes de tentar salvar novamente.
+As mensagens de erro definidas pela API, inclusive as de validação dos campos, são em inglês.
+
+`GlobalExceptionHandler` trata erros de validação e exceções de domínio com `ApiError` (`{status,error,message,fields}`). Para `ResponseStatusException`, conflito de versão e violação de integridade, retorna `{message}`, preservando o status definido ou 409 para conflitos. O controlador de movimentações trata suas próprias violações de integridade com `ApiError`. A segurança trata 401/403 separadamente com `ApiError`. O cliente trata também indisponibilidade 502/503/504 e falha de rede. Em 409, recarregue o estoque antes de tentar salvar novamente.
 
 A interface usa `/users` e `GET /api/auth/me`. As regras de administração também se aplicam aos aliases `/user`. Os hashes `#relatorios-produtos` e `#relatorios` abrem Metadados, que usa `GET /pastilles`, categorias e `/movement`.
 
@@ -255,7 +256,7 @@ JWT HS256 exige exatamente 32 bytes após decodificação Base64, emissor `istoc
 
 O navegador mantém `istock.accessToken` em `sessionStorage`. `AuthGate` consulta `/auth/me` ao iniciar, focar a janela e a cada minuto. `api.ts` limpa a sessão em 401 autenticado apenas se o token da requisição ainda for o atual; 403 não encerra sessão. Logout é local; não há refresh token ou revogação individual.
 
-`AdminUserService` normaliza e-mail para minúsculas, verifica duplicidade sem diferenciar caixa, exige nome até 120 caracteres, e-mail até 60, status informado e papel `Admin` ou `Operator`. No banco, os papéis são `ADMIN`/`OPERATOR`. Senha nova exige pelo menos 8 caracteres e no máximo 72 bytes UTF-8, com BCrypt. A própria conta não pode ser excluída, desativada ou rebaixada por essa API.
+`UserService` normaliza e-mail para minúsculas, verifica duplicidade sem diferenciar caixa, exige nome até 120 caracteres, e-mail até 60, status informado e papel `Admin` ou `Operator`. No banco, os papéis são `ADMIN`/`OPERATOR`. Senha nova exige pelo menos 8 caracteres e no máximo 72 bytes UTF-8, com BCrypt. A própria conta não pode ser excluída, desativada ou rebaixada por essa API. Gravações e exclusões têm limite transacional declarado no serviço; o banco mantém a restrição de e-mail único.
 
 ## Estoque, relatórios e persistência
 

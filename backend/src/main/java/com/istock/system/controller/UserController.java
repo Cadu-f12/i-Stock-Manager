@@ -1,8 +1,7 @@
 package com.istock.system.controller;
 
-import com.istock.system.admin.AdminUserService;
-import com.istock.system.admin.AdminUserService.UserInput;
-import com.istock.system.admin.AdminUserService.UserView;
+import com.istock.system.dtos.request.UserInput;
+import com.istock.system.dtos.response.UserView;
 import com.istock.system.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -25,11 +24,9 @@ import java.util.List;
 @Tag(name = "Users", description = "User account administration; requires the Admin role")
 public class UserController {
 
-    private final AdminUserService userAdministration;
     private final UserService userService;
 
-    public UserController(AdminUserService userAdministration, UserService userService) {
-        this.userAdministration = userAdministration;
+    public UserController(UserService userService) {
         this.userService = userService;
     }
 
@@ -39,7 +36,7 @@ public class UserController {
     @ApiResponse(responseCode = "403", description = "Admin role required")
     @GetMapping({"/users", "/user"})
     public List<UserView> listUsers() {
-        return userAdministration.list();
+        return userService.list();
     }
 
     @Operation(summary = "Get user by ID")
@@ -49,7 +46,7 @@ public class UserController {
     @ApiResponse(responseCode = "404", description = "User not found")
     @GetMapping({"/users/{id}", "/user/{id}"})
     public UserView getUser(@PathVariable long id) {
-        return UserView.of(userAdministration.find(id));
+        return UserView.of(userService.find(id));
     }
 
     @Operation(summary = "Create user", description = "Provide name, email, active status, role (Admin or Operator) and password.")
@@ -61,7 +58,7 @@ public class UserController {
     @PostMapping({"/users", "/user/createUser"})
     @ResponseStatus(HttpStatus.CREATED)
     public UserView createUser(@Valid @RequestBody UserInput input, Authentication authentication) {
-        return userAdministration.save(null, input, authenticatedUserId(authentication));
+        return userService.save(null, input, authenticatedUserId(authentication));
     }
 
     @Operation(summary = "Find user by email")
@@ -80,7 +77,7 @@ public class UserController {
     @PutMapping({"/users/{id}", "/user/updateUser/{id}"})
     public UserView updateUser(@PathVariable long id, @Valid @RequestBody UserInput input,
                                Authentication authentication) {
-        return userAdministration.save(id, input, authenticatedUserId(authentication));
+        return userService.save(id, input, authenticatedUserId(authentication));
     }
 
     @Operation(summary = "Delete user", description = "An administrator cannot delete their own account.")
@@ -91,7 +88,7 @@ public class UserController {
     @ApiResponse(responseCode = "409", description = "Self-deletion or user linked to other records")
     @DeleteMapping({"/users/{id}", "/user/deleteUser/{id}"})
     public void deleteUser(@PathVariable long id, Authentication authentication) {
-        userAdministration.delete(id, authenticatedUserId(authentication));
+        userService.delete(id, authenticatedUserId(authentication));
     }
 
     private long authenticatedUserId(Authentication authentication) {

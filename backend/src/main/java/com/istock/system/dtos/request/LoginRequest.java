@@ -3,6 +3,6 @@ package com.istock.system.dtos.request;
 import jakarta.validation.constraints.NotBlank;
 
 public record LoginRequest(
-        @NotBlank String email,
-        @NotBlank String password
+        @NotBlank(message = "must not be blank") String email,
+        @NotBlank(message = "must not be blank") String password
 ) {}

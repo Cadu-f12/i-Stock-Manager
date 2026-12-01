@@ -2,6 +2,8 @@ package com.istock.system.security;
 
 import com.istock.system.dtos.request.LoginRequest;
 import com.istock.system.dtos.response.LoginResponse;
+import com.istock.system.service.UserService;
+import com.istock.system.dtos.response.UserView;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -23,11 +25,11 @@ public class AuthController {
 
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
-    private final com.istock.system.service.UserService users;
+    private final UserService users;
 
     public AuthController(
             AuthenticationManager authenticationManager,
-            JwtService jwtService, com.istock.system.service.UserService users
+            JwtService jwtService, UserService users
     ) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
@@ -35,8 +37,8 @@ public class AuthController {
     }
 
     @org.springframework.web.bind.annotation.GetMapping("/auth/me")
-    public com.istock.system.admin.AdminUserService.UserView me(Authentication auth) {
-        return com.istock.system.admin.AdminUserService.UserView.of(users.findByEmail(auth.getName()));
+    public UserView me(Authentication auth) {
+        return UserView.of(users.findByEmail(auth.getName()));
     }
 
     @PostMapping("/public/auth/login")
