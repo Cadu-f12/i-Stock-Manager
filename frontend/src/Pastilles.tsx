@@ -12,6 +12,7 @@ type Reason = { id: number; description: string; type: 'IN' | 'OUT' }
 type Movement = { id: number; date_time: string; quantity: number; reason: Reason; user: { name: string } }
 type Detail = { category: Category | null; manufacturer: Partner | null; suppliers: Partner[] }
 type Catalog = 'manufacturer' | 'supplier'
+const partnerRoutes = { manufacturer: '/manufacturers', supplier: '/suppliers' } as const
 type Action = { kind: 'deleteCategory'; category: Category } | { kind: 'deletePartner'; catalog: Catalog; partner: Partner } | { kind: 'reason'; reason?: Reason; active?: boolean } | { kind: 'deactivate'; reason: Reason } | { kind: 'delete'; item: Item } | { kind: 'category'; category?: Category } | { kind: 'new' } | { kind: 'edit' | 'history'; item: Item } | { kind: 'move'; item: Item; direction: Reason['type'] } | { kind: 'partner'; catalog: Catalog; partner?: Partner }
 
 function PastilleDialog({ action, close, saved }: { action: Action; close: () => void; saved: (message: string) => void }) {
@@ -28,6 +29,8 @@ function PastilleDialog({ action, close, saved }: { action: Action; close: () =>
   const [history, setHistory] = useState<Movement[]>([])
   const [reasonId, setReasonId] = useState('')
   const [customText, setCustomText] = useState('')
+  const [skuMode, setSkuMode] = useState<'automatic' | 'manual'>('automatic')
+  const [manualSku, setManualSku] = useState('')
   const customEntry = action.kind === 'move' && action.direction === 'IN' && reasonId === 'custom'
   const reasonMenu = useRef<HTMLDetailsElement>(null)
   const [attempt, setAttempt] = useState(0)
@@ -47,8 +50,8 @@ function PastilleDialog({ action, close, saved }: { action: Action; close: () =>
       }
       if (action.kind === 'edit' || action.kind === 'new') {
         const [makers, vendors, categoryList] = await Promise.all([
-          domainApi<Partner[]>('/manufacturer', options),
-          domainApi<Partner[]>('/supplier', options),
+          domainApi<Partner[]>(partnerRoutes.manufacturer, options),
+          domainApi<Partner[]>(partnerRoutes.supplier, options),
           domainApi<Category[]>('/pastilles/categories', options),
         ])
         setManufacturers(makers)
@@ -87,15 +90,18 @@ function PastilleDialog({ action, close, saved }: { action: Action; close: () =>
         saved('Movimentação registrada.')
       } else if (action.kind === 'new' || action.kind === 'edit') {
         const fields = { category: { id: Number(value('category')) || null }, supplier_ids: form.getAll('supplier').map(Number), description: value('description'), manufacturer_id: Number(value('manufacturer')), minimum_stock_level: Number(value('minimum')) }
-        if (action.kind === 'new')
-          await domainApi('/pastilles', { method: 'POST', body: JSON.stringify({ ...fields, sku_code: value('sku') }) })
-        else await domainApi(`/pastilles/${action.item.id}`, { method: 'PUT', body: JSON.stringify(fields) })
+        if (action.kind === 'new') {
+          const payload = skuMode === 'manual' ? { ...fields, sku_code: value('sku') } : fields
+          await domainApi('/pastilles', { method: 'POST', body: JSON.stringify(payload) })
+        } else {
+          await domainApi(`/pastilles/${action.item.id}`, { method: 'PUT', body: JSON.stringify(fields) })
+        }
         saved('Pastilha salva.')
       } else if (action.kind === 'deleteCategory') {
         await domainApi(`/pastilles/categories/${action.category.id}`, { method: 'DELETE' })
         saved('Categoria excluída.')
       } else if (action.kind === 'deletePartner') {
-        const route = action.catalog === 'supplier' ? '/supplier/deleteSupplier' : '/manufacturer/deleteManufacturer'
+        const route = partnerRoutes[action.catalog]
         await domainApi(`${route}/${action.partner.id}`, { method: 'DELETE' })
         saved(action.catalog === 'supplier' ? 'Fornecedor excluído.' : 'Fabricante excluído.')
       } else if (action.kind === 'delete') {
@@ -118,9 +124,9 @@ function PastilleDialog({ action, close, saved }: { action: Action; close: () =>
         saved('Categoria salva.')
       } else if (action.kind === 'partner') {
         const { catalog, partner } = action
-        const resource = catalog === 'supplier' ? 'Supplier' : 'Manufacturer'
-        const path = partner ? `update${resource}/${partner.id}` : `create${resource}`
-        await domainApi(`/${catalog}/${path}`, { method: partner ? 'PUT' : 'POST', body: JSON.stringify({ name: value('name'), contact: value('contact'), pastilles: catalog === 'supplier' ? partner?.pastilles.map(p => ({ id: p.id })) ?? [] : undefined }) })
+        const route = partnerRoutes[catalog]
+        const path = partner ? `${route}/${partner.id}` as const : route
+        await domainApi(path, { method: partner ? 'PUT' : 'POST', body: JSON.stringify({ name: value('name'), contact: value('contact'), pastilles: catalog === 'supplier' ? partner?.pastilles.map(p => ({ id: p.id })) ?? [] : undefined }) })
         saved('Cadastro salvo.')
       }
     } catch (e) { setError((e as Error).message) }
@@ -175,7 +181,20 @@ function PastilleDialog({ action, close, saved }: { action: Action; close: () =>
         {action.direction === 'OUT' && !reasons.length && <p role="status">Nenhum motivo ativo para esta operação.</p>}
       </>}
       {(action.kind === 'new' || action.kind === 'edit') && <>
-        {action.kind === 'new' && <label>SKU<input name="sku" maxLength={30} required pattern=".*\S.*"/></label>}
+        {action.kind === 'new' && <>
+          <fieldset className="pastille-sku-options">
+            <legend>SKU</legend>
+            <label>
+              <input type="radio" name="sku-mode" value="automatic" checked={skuMode === 'automatic'} onChange={() => setSkuMode('automatic')}/>
+              Gerar SKU automaticamente
+            </label>
+            <label>
+              <input type="radio" name="sku-mode" value="manual" checked={skuMode === 'manual'} onChange={() => setSkuMode('manual')}/>
+              Digitar SKU manualmente
+            </label>
+          </fieldset>
+          {skuMode === 'manual' && <label>SKU<input name="sku" value={manualSku} onChange={e => setManualSku(e.target.value)} maxLength={30} required pattern=".*\S.*"/></label>}
+        </>}
         <label>Descrição<input name="description" maxLength={255} defaultValue={item?.description ?? ''}/></label>
         <label>Fabricante<Select name="manufacturer" required defaultValue={detail?.manufacturer?.id ?? ''}><option value="">Selecione</option>{manufacturers.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></label>
         <label>Categoria<Select name="category" defaultValue={detail?.category?.id ?? ''}>
@@ -228,7 +247,7 @@ export default function Pastilles({ tab, children }: { tab: 'pastilles' | 'categ
       ? domainApi<Item[]>(alertOnly ? '/pastilles?on_alert=true' : '/pastilles', options).then(setItems)
       : tab === 'reasons' ? domainApi<Reason[]>(`/reason-movement?is_active=${activeReasons}`, options).then(setReasons)
       : tab === 'categories' ? domainApi<(Category & { pastilleCount: number })[]>('/pastilles/categories', options).then(setCategories)
-      : domainApi<Partner[]>(`/${tab}`, options).then(setPartners)
+      : domainApi<Partner[]>(partnerRoutes[tab], options).then(setPartners)
     load.catch(e => { if (!controller.signal.aborted) setError(e.message) })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()

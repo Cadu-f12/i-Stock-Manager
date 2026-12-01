@@ -30,12 +30,12 @@ class PastilleSuppliersTests {
         maker.setName("Fabricante de categorias");
         maker.setContact("Contato");
         var makerId = manufacturers.save(maker).getId();
-        var category = categories.create(new com.istock.system.controller.PastilleCategoryController.CategoryName("Fresamento"));
-        assertThrows(ResponseStatusException.class, () -> categories.create(
-                new com.istock.system.controller.PastilleCategoryController.CategoryName(" Frésamento ")));
+        var category = categories.create(new com.istock.system.dtos.request.PastilleCategoryRequest("Fresamento"));
+        assertThrows(com.istock.system.exception.PastilleCategoryAlreadyExists.class, () -> categories.create(
+                new com.istock.system.dtos.request.PastilleCategoryRequest(" Frésamento ")));
         var product = pastilles.registerPastille(new RegistryPastilleRequest(
-                "TEST-CATEGORY", "Pastilha", 1, makerId, null, new com.istock.system.dtos.request.CategorySelection(category.getId())));
-        categories.rename(category.getId(), new com.istock.system.controller.PastilleCategoryController.CategoryName("Fresa"));
+                "TEST-CATEGORY", "Pastilha", 1, makerId, null, new com.istock.system.dtos.request.CategorySelection(category.id())));
+        categories.rename(category.id(), new com.istock.system.dtos.request.PastilleCategoryRequest("Fresa"));
         pastilles.updateById(product.id(), new UpdatePastilleRequest("Editada", makerId, 1, null, null));
         assertEquals("Fresa", pastilles.findAll(false).stream()
                 .filter(p -> p.id().equals(product.id())).findFirst().orElseThrow().category().name());

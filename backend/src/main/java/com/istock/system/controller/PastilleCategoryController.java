@@ -1,70 +1,70 @@
 package com.istock.system.controller;
 
-import com.istock.system.entities.PastilleCategory;
-import com.istock.system.repository.PastilleCategoryRepository;
-import com.istock.system.repository.PastilleRepository;
+import com.istock.system.dtos.request.PastilleCategoryRequest;
+import com.istock.system.dtos.response.CategoryView;
+import com.istock.system.dtos.response.ApiError;
+import com.istock.system.dtos.response.PastilleCategoryListDTO;
+import com.istock.system.service.PastilleCategoryService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.server.ResponseStatusException;
+
 import java.util.List;
-import java.util.Objects;
 
 @RestController
 @RequestMapping("/pastilles/categories")
+@Tag(name = "Pastille Categories", description = "Categories used to organize pastilles")
 public class PastilleCategoryController {
-    private final PastilleCategoryRepository categories;
+    private final PastilleCategoryService categoryService;
 
-    private final PastilleRepository pastilles;
-
-    public PastilleCategoryController(PastilleCategoryRepository categories, PastilleRepository pastilles) {
-        this.pastilles = pastilles;
-        this.categories = categories;
+    public PastilleCategoryController(PastilleCategoryService categoryService) {
+        this.categoryService = categoryService;
     }
 
-    public record CategoryName(@NotBlank @Size(max = 60) String name) {}
-
     @GetMapping
-    public List<PastilleCategoryRepository.CategoryRow> list() { return categories.listWithUsage(); }
+    @Operation(summary = "List pastille categories", description = "Returns all categories with the number of linked pastilles, including categories with no links.")
+    @ApiResponse(responseCode = "200", description = "Categories returned")
+    @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public List<PastilleCategoryListDTO> list() {
+        return categoryService.list();
+    }
 
     @PostMapping
+    @Operation(summary = "Create a pastille category", description = "Category names must be unique after normalization; Sem categoria is reserved.")
+    @ApiResponse(responseCode = "201", description = "Category created")
+    @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "409", description = "Category name already exists or is reserved", content = @Content(schema = @Schema(implementation = ApiError.class)))
     @ResponseStatus(HttpStatus.CREATED)
-    @Transactional
-    public PastilleCategory create(@Valid @RequestBody CategoryName body) {
-        return save(new PastilleCategory(), body.name());
+    public CategoryView create(@Valid @RequestBody PastilleCategoryRequest body) {
+        return categoryService.create(body);
     }
 
     @PutMapping("/{id}")
-    @Transactional
-    public PastilleCategory rename(@PathVariable Long id, @Valid @RequestBody CategoryName body) {
-        return save(categories.findById(id).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Categoria não encontrada.")), body.name());
+    @Operation(summary = "Rename a pastille category", description = "Category names must be unique after normalization; Sem categoria is reserved.")
+    @ApiResponse(responseCode = "200", description = "Category updated")
+    @ApiResponse(responseCode = "400", description = "Invalid request or category ID", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "Category not found", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "409", description = "Category name already exists or is reserved", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public CategoryView rename(@Parameter(description = "Pastille category ID", example = "1") @PathVariable Long id, @Valid @RequestBody PastilleCategoryRequest body) {
+        return categoryService.rename(id, body);
     }
 
     @DeleteMapping("/{id}")
-    @Transactional
-    public PastilleCategory delete(@PathVariable Long id) {
-        var category = categories.findForDeletion(id).orElseThrow(() ->
-                new ResponseStatusException(HttpStatus.NOT_FOUND, "Category not found."));
-        if (pastilles.existsByCategoryId(id)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Remove the pastille links before deleting this category.");
-        }
-        categories.delete(category);
-        return category;
-    }
-
-    private PastilleCategory save(PastilleCategory category, String name) {
-        var candidate = new PastilleCategory();
-        candidate.rename(name);
-        String key = candidate.getNormalizedName();
-        if (key.equals("sem categoria") || categories.findByNormalizedName(key)
-                .filter(other -> !Objects.equals(other.getId(), category.getId())).isPresent()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Esta categoria já existe.");
-        }
-        category.rename(name);
-        return categories.saveAndFlush(category);
+    @Operation(summary = "Delete a pastille category", description = "Only categories without linked pastilles can be deleted.")
+    @ApiResponse(responseCode = "200", description = "Category deleted")
+    @ApiResponse(responseCode = "400", description = "Invalid category ID", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "401", description = "Authentication required", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "404", description = "Category not found", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    @ApiResponse(responseCode = "409", description = "Category has linked pastilles", content = @Content(schema = @Schema(implementation = ApiError.class)))
+    public CategoryView delete(@Parameter(description = "Pastille category ID", example = "1") @PathVariable Long id) {
+        return categoryService.delete(id);
     }
 }

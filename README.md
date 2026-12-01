@@ -29,7 +29,7 @@ Use **Sair** to sign out. When your session expires, sign in again.
 
 ### Cutting inserts and stock movements
 
-In **Produtos**, select **Nova pastilha** and enter the SKU, manufacturer and minimum stock. Under **Categorias**, the trash icon lets you delete an empty category after confirmation. Create categories under **Categorias** and choose one when creating or editing an insert. Select any registered suppliers that provide the insert. Their names appear in the stock table. Use search, availability and alert filters, sorting and pagination to locate an item. Under **Fabricantes** and **Fornecedores**, click the trash icon in the **Operações** column to delete an unlinked contact after confirmation. Reassign the manufacturer or remove the supplier from linked inserts first.
+In **Produtos**, select **Nova pastilha** and enter the manufacturer and minimum stock. The system generates the SKU by default. To enter your own code, choose **Digitar SKU manualmente**. Under **Categorias**, the trash icon lets you delete an empty category after confirmation. Create categories under **Categorias** and choose one when creating or editing an insert. Select any registered suppliers that provide the insert. Their names appear in the stock table. Use search, availability and alert filters, sorting and pagination to locate an item. Under **Fabricantes** and **Fornecedores**, click the trash icon in the **Operações** column to delete an unlinked contact after confirmation. Reassign the manufacturer or remove the supplier from linked inserts first.
 
 Under **Produtos → Motivos de movimentação**, create reasons for incoming or outgoing stock. Edit a reason to rename or reactivate it. Deactivation preserves past movements. In the inserts list, **Excluir pastilha** permanently removes the selected insert and its movements after confirmation, including their contribution to reports.
 
@@ -45,14 +45,14 @@ You cannot delete or deactivate your own account or remove your own Admin role t
 
 ### Reports
 
-As Admin, open **Metadados**. The category chart counts current inserts and lists registered categories even when they have no inserts. Monthly totals count units from explicit stock entries and withdrawals, grouped by São Paulo time. In **Entradas e saídas por mês**, choose **Pastilhas** or **Estoque anterior** to view each inventory separately. Use the year, category and product filters to narrow the monthly view.
+As Admin, open **Metadados**. The category chart counts current inserts and lists registered categories even when they have no inserts. Monthly totals count units from explicit stock entries and withdrawals, grouped by São Paulo time. Use the year, category and product filters to narrow the monthly view.
 
 Creating a product or directly editing its quantity does not count as an entry or withdrawal in the monthly chart. Category filters reflect each product's current category.
 
 ## Current limitations and help
 
 - Report export is unavailable.
-- **Metadados** brings monthly insert movements and historical inventory charts together on one page.
+- **Metadados** brings monthly insert movements and category charts together on one page.
 - If the server is unavailable, contact whoever runs the application. If a save conflicts with another change, reload the inventory; if the session expires, sign in again.
 
 ## Other documentation

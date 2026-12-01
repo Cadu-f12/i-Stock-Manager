@@ -1,14 +1,12 @@
 package com.istock.system.dtos.request;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.util.Set;
 import jakarta.validation.constraints.NotNull;
 
 public record RegistryPastilleRequest(
-        @NotBlank(message = "SKU code must not be blank.")
         @JsonProperty("sku_code")
         String skuCode,
 
@@ -24,6 +22,6 @@ public record RegistryPastilleRequest(
         Long manufacturerId,
 
         @JsonProperty("supplier_ids")
-        Set<@NotNull @Positive Long> supplierIds,
+        Set<@NotNull(message = "must not be null") @Positive(message = "must be greater than 0") Long> supplierIds,
         @jakarta.validation.Valid CategorySelection category
 ) {}

@@ -39,7 +39,7 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/api/public/**").permitAll()
-                        .requestMatchers("/api/admin/**", "/user", "/user/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/**", "/users", "/users/**", "/user", "/user/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
 
@@ -54,7 +54,7 @@ public class SecurityConfig {
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(token -> {
                             var user = users.loadUserByUsername(token.getSubject());
-                            if (!user.isEnabled()) throw new org.springframework.security.authentication.DisabledException("Conta inativa.");
+                            if (!user.isEnabled()) throw new org.springframework.security.authentication.DisabledException("Account is inactive.");
                             return new org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken(
                                     token, user.getAuthorities(), user.getUsername());
                         }))

@@ -112,7 +112,9 @@ public class MovementService {
                 LocalDateTime.now()
          );
 
-        if (request.customReason() != null) movement.setCustomReason(request.customReason().strip());
+        if (request.customReason() != null) {
+            movement.setCustomReason(request.customReason().strip());
+        }
         movement = movementRepository.save(movement);
 
         return mapper.toMovementResponseDTO(movement);

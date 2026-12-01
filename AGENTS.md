@@ -9,7 +9,7 @@ O público principal é a equipe que consulta e movimenta o estoque e os adminis
 ## Escopo e continuidade entre tarefas
 
 - **Implementado:** autenticação e perfis, pastilhas, fabricantes e fornecedores, entradas/saídas, histórico, pesquisa/filtros/paginação, administração de usuários e relatórios de estoque.
-- **Estoque de pastilhas:** Produtos usa uma única listagem de pastilhas em #produtos (também acessível por #estoque), com seções auxiliares de categorias, fabricantes e fornecedores. Uma pastilha aceita zero ou mais fornecedores cadastrados. A exclusão de categoria de pastilhas, fabricante ou fornecedor exige ausência de pastilhas vinculadas. Pastilles.tsx consome as rotas de domínio para cadastros, alertas, movimentações e histórico. Metadados (#relatorios-produtos, também acessível por #relatorios) usa um único gráfico mensal (MonthlyChart.tsx), com seleção de origem: PastilleReport.tsx agrega movimentações de pastilhas e Reports.tsx agrega o histórico anterior. Produtos por categoria usa o catálogo atual de pastilhas e inclui categorias vazias na legenda. Na interface, apenas Metadados lê inventory_*. Todas as operações de estoque usam /pastilles e /movement.
+- **Estoque de pastilhas:** Produtos usa uma única listagem de pastilhas em #produtos (também acessível por #estoque), com seções auxiliares de categorias, fabricantes e fornecedores. Uma pastilha aceita zero ou mais fornecedores cadastrados. A exclusão de categoria de pastilhas, fabricante ou fornecedor exige ausência de pastilhas vinculadas. Pastilles.tsx consome as rotas de domínio para cadastros, alertas, movimentações e histórico. Metadados (#relatorios-produtos, também acessível por #relatorios) usa um único gráfico mensal (MonthlyChart.tsx), e PastilleReport.tsx agrega movimentações de pastilhas. Produtos por categoria usa o catálogo atual de pastilhas e inclui categorias vazias na legenda. O inventário anterior não é consultado pela aplicação. Todas as operações de estoque usam /pastilles e /movement.
 - **Pendências, não autorização:** unificar os estoques, integrar o modelo legado ou preparar produção exige uma solicitação que inclua esse trabalho e análise de impacto. Não transformar pendências em tarefas implícitas.
 - **Limite de expansão:** não ampliar o produto para outros domínios ou substituir sua arquitetura por preferência do agente. Relacione cada mudança solicitada ao objetivo do estoque e preserve o restante do escopo.
 
@@ -56,51 +56,51 @@ Para alto impacto, aprofunde dependências, compatibilidade, migração e regres
 ## Mapa e fluxos
 
 - `frontend/src/main.tsx` → `AuthGate.tsx` → `App.tsx`: autenticação, estado e telas por hash; `api.ts` centraliza HTTP.
-- `App.tsx`, `StockMovement.tsx`, `ProductHistory.tsx`, `inventoryData.ts`: produtos, categorias, saldo, versão e histórico.
+- `Pastilles.tsx`: produtos, categorias, movimentações e histórico. A rota `/pastilles/categories` usa DTOs e `PastilleCategoryService`; erros de domínio seguem `ApiError`.
 - `Users.tsx`/`usersData.ts`: gestão administrativa; `Reports.tsx`/`reportData.ts`: agregações do estoque recebido.
 - `backend/src/main/java/com/istock/system/security`: JWT, login e autorização.
-- `inventory/InventoryController` e `InventoryService`: consulta e operações transacionais de estoque.
-- `admin/FrontendUserController`, `AdminUserService`, `ApiErrors`: usuários e erros da API atual.
+- `service/UserService`: regras de usuários; `exception/GlobalExceptionHandler`: tratamentos globais de erros dos controladores.
 - `MovementsController` e `MovementService`: a API de pastilhas registra movimentos por motivo ativo, identifica o autor pela sessão e bloqueia a pastilha durante a atualização. O contrato não recebe a versão vista pelo cliente.
-- `controller/UserController` e `service/UserService`: API legada `/user`, com regras diferentes.
+- `controller/UserController`: API de domínio `/users`, com aliases em `/user`, usando as regras do `UserService`.
 - `entities`, `repository`, `seed/DatabaseSeeder`: modelo legado, usuários compartilhados e dados iniciais.
 - `backend/src/main/resources`, `compose.yaml`, Dockerfiles e `scripts/start-local.ps1`: configuração, perfis e execução.
-
-Fluxo da API anterior /api/inventory: login fornece JWT; frontend consulta perfil e estoque; alteração envia versão; serviço valida, grava saldo e histórico na mesma transação e devolve produto atualizado; só então o frontend substitui seu estado. Em conflito, preserve o erro e a opção de recarregar os dados.
 
 ## Invariantes a preservar salvo solicitação explícita
 
 ### Estoque e histórico
 
 - `DELETE /pastilles/{id}` exclui o saldo e o histórico dessa pastilha sob lock e na mesma transação. A interface pede confirmação explícita. `DELETE /reason-movement/{id}` apenas desativa o motivo; a edição pode reativá-lo e preserva o tipo. Movimentações por ID exigem motivo ativo. Uma entrada também aceita texto de uso único em `movement.custom_reason`, com `reason_movement_id` nulo. O texto pertence ao movimento e nunca integra o catálogo. Na inicialização, `MovementReasonSchemaUpdate` torna a chave de motivo opcional em bases antigas antes do seed.
-- `InventoryService.quantity/move`: saldo inteiro de 0 a 999999999; movimentos positivos inteiros até esse limite. Não permitir saldo negativo nem estouro do limite.
-- `checkVersion` e `InventoryProduct.@Version`: edição e movimentação exigem versão atual; conflito retorna 409. Não remover o controle de concorrência nem sobrescrever silenciosamente versões obsoletas.
-- `save`: nome de produto até 120 caracteres; categoria até 60 em `createCategory`; aparar e condensar espaços. Edição sem alteração não cria evento.
-- `normalize`/`InventoryCategoryRepository`: categorias únicas sem acentos/distinção de caixa, com restrição única no banco e lock na consulta. Não depender somente de validação no navegador.
-- `Sem categoria` representa categoria nula e não pode ser excluída. Excluir outra categoria preserva produtos, saldos e histórico, reclassificando-os e registrando a alteração de forma transacional.
-- `record`: autor e ID vêm da autenticação; data de atualização em `America/Sao_Paulo`, eventos em `Instant`, mais recentes primeiro. Não aceitar autor arbitrário enviado pelo cliente.
-- O histórico expõe `changes` como lista de linhas. `reportData.movementAmount` depende dos textos `Entrada de ... unidade(s): ...` e `Saída de ... unidade(s): ...`, inclusive quantidades em notação BigDecimal. Mudar esse formato exige analisar dados já persistidos e testes de compatibilidade.
 - Relatório mensal exclui cadastro e edição direta de quantidade. Gráfico de categorias conta produtos, não unidades, e inclui saldo zero. Agrupamento mensal usa São Paulo e filtros usam categoria atual.
+
+### Rotas de domínio
+
+- Escreva em inglês as mensagens de erro produzidas pela API, incluindo as mensagens de validação dos campos.
+- `POST /pastilles` aceita `sku_code` omitido, nulo ou em branco e gera o próximo código global `SKU-NNN` a partir do maior número entre o contador persistido e os SKUs numéricos existentes; mantém ao menos três dígitos, não reutiliza números após exclusões, verifica unicidade e preserva a restrição única do banco. O contador em `pastille_sku_sequence` é bloqueado durante a geração para serializar chamadas concorrentes. SKU informado manualmente continua validado por duplicidade. O formulário de criação seleciona a geração automática por padrão e omite a chave no POST; só envia o código digitado no modo manual.
+
+- Cadastros e edições de fabricantes e fornecedores exigem nome e contato não vazios com até 120 caracteres e IDs informados positivos; buscas antigas aceitam somente nome. Login exige e-mail e senha não vazios. As falhas de Jakarta Validation retornam HTTP 400 em `ApiError` com código `VALIDATION_ERROR`.
+- `/manufacturers`, `/suppliers` e `/users` usam GET/POST na coleção e GET/PUT/DELETE em `/{id}`. As rotas singulares anteriores, inclusive as buscas por POST, continuam disponíveis como aliases de compatibilidade fora do OpenAPI. Os aliases de CRUD compartilham handlers com as rotas canônicas. O frontend usa os caminhos plurais nos cadastros de fabricantes e fornecedores, e o proxy Vite aceita os caminhos novos e anteriores.
 
 ### Autenticação e usuários
 
 - `JwtConfig/JwtService`: HS256, chave Base64 de exatamente 32 bytes, validação de emissor e tempo; subject por e-mail. Validade configurada atualmente em 900 segundos.
-- `SecurityConfig`: `/api/public/**` público; `/api/admin/**` e `/user`/`/user/**` exigem ADMIN; Swagger UI e OpenAPI são públicos; demais requisições exigem autenticação. Contas e autoridades são relidas do banco em cada JWT.
+- `SecurityConfig`: `/api/public/**` público; `/api/admin/**`, `/users`/`/users/**` e `/user`/`/user/**` exigem ADMIN; Swagger UI e OpenAPI são públicos; demais requisições exigem autenticação. Contas e autoridades são relidas do banco em cada JWT.
 - Senhas usam BCrypt e nunca são retornadas: `User.password` é somente de entrada e `UserView` não a inclui.
-- `AdminUserService`: papéis externos `Admin`/`Operator`, internos `ADMIN`/`OPERATOR`; e-mail normalizado e único sem diferenciar caixa; nome até 120, e-mail até 60, status obrigatório. Senha nova tem mínimo de 8 caracteres e máximo de 72 bytes UTF-8; vazia/ausente na edição mantém a anterior.
-- Pela API administrativa, impedir autoexclusão, autodesativação e remoção do próprio papel Admin. Essas garantias **não se aplicam automaticamente** à API legada; não documentá-la como equivalente.
+- `UserService`: papéis externos `Admin`/`Operator`, internos `ADMIN`/`OPERATOR`; e-mail normalizado e único sem diferenciar caixa; nome até 120, e-mail até 60, status obrigatório. Senha nova tem mínimo de 8 caracteres e máximo de 72 bytes UTF-8; vazia/ausente na edição mantém a anterior.
+- As operações de gravação e exclusão de usuários são transacionais no `UserService`; a unicidade do e-mail também é garantida pela restrição do banco. Não serializar todas as requisições com `synchronized`.
+- Em `/users` e nos aliases `/user`, impedir autoexclusão, autodesativação e remoção do próprio papel Admin.
 - `api.ts`: token em `sessionStorage` sob `istock.accessToken`; JSON e Bearer centralizados; login não envia Bearer. Em 401, limpar somente o token ainda correspondente à requisição; 403 não encerra sessão.
 - `AuthGate`: revalidar ao focar e a cada minuto, desmontar a área autenticada e descartar seus dados ao sair ou expirar. Logout não revoga token no servidor; troca de senha também não implementa revogação.
 - Relatórios e usuários são exibidos a Admin; Operator pode consultar e modificar estoque pela API. Ocultar navegação não substitui autorização no backend.
 
 ### Persistência e compatibilidade
 
-- `inventory_*` e entidades legadas `Pastille/Movement/Manufacturer/Supplier/ReasonMovement` não são sincronizados. Não unificar nem migrar dados incidentalmente.
+- Tabelas `inventory_*` antigas permanecem no banco sem uso pela aplicação; não apagar nem migrar dados incidentalmente.
 - Seed depende de `--seed`, preserva conta inicial existente e completa cadastros de demonstração ausentes e limita os movimentos de exemplo às pastilhas criadas nessa execução; não cria produtos no estoque anterior. Compose/script Windows habilitam seed por padrão.
 - MySQL em `mysql_data` e H2 em `backend/.local` são bases independentes. Não apagar dados para resolver erro de ambiente; planejar backup/migração para alterações de esquema.
 - `ddl-auto=update` não equivale a migração versionada. Flyway existe como dependência, mas não há scripts de migração identificados.
+- `pastille_sku_sequence` mantém a numeração dos SKUs gerados mesmo após exclusão de uma pastilha; sua estrutura é criada pelo Hibernate em ambientes com `ddl-auto=update`.
 - Não versionar `.env`, chaves, tokens, dados locais ou dumps privados. Não reproduzir os valores fixos do perfil `local` em documentação. Separar sua correção de tarefas exclusivamente documentais.
-- Preserve os formatos JSON e rotas enumerados em `DESENVOLVIMENTO.md`, inclusive `version`, nomes de papéis e erros com `message`. A exclusão de pastilha pertence ao domínio `/pastilles`. Não inventar refresh token ou exportação de relatórios.
+- Preserve os formatos JSON e rotas enumerados em `DESENVOLVIMENTO.md`, inclusive nomes de papéis e erros com `message`. A exclusão de pastilha pertence ao domínio `/pastilles`. Não inventar refresh token ou exportação de relatórios.
 
 ## Validação por área
 
@@ -128,4 +128,4 @@ Se a solicitação mudar explicitamente um comportamento, atualize a regra e rem
 
 ## Limitações e decisões pendentes
 
-Confirmado nos fontes: coexistência de estoques, relatórios baseados em texto, ausência de revogação individual, validações diferentes nas APIs de usuários e Compose de desenvolvimento. Não verificados nesta revisão: implantação em produção, migração H2/MySQL, concorrência entre instâncias e unidade acadêmica exata (os documentos históricos divergem). Resultados de execução da revisão estão em `DESENVOLVIMENTO.md`.
+Confirmado nos fontes: tabelas de inventário antigo preservadas, ausência de revogação individual e Compose de desenvolvimento. Não verificados nesta revisão: implantação em produção, migração H2/MySQL, concorrência entre instâncias e unidade acadêmica exata (os documentos históricos divergem). Resultados de execução da revisão estão em `DESENVOLVIMENTO.md`.

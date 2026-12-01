@@ -28,6 +28,9 @@ public interface PastilleRepository extends JpaRepository<Pastille, Long> {
 
     Boolean existsBySkuCode(String skuCode);
 
+    @Query("SELECT p.skuCode FROM Pastille p")
+    List<String> findAllSkuCodes();
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM Pastille p WHERE p.id = :id")
     Optional<Pastille> findByIdForUpdate(@Param("id") Long id);

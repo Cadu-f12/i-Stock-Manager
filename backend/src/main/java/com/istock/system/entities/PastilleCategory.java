@@ -1,6 +1,5 @@
 package com.istock.system.entities;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.text.Normalizer;
 import java.util.Locale;
@@ -15,10 +14,15 @@ public class PastilleCategory {
     @Column(nullable = false, unique = true)
     private String normalizedName;
 
-    public Long getId() { return id; }
-    public String getName() { return name; }
-    @JsonIgnore
-    public String getNormalizedName() { return normalizedName; }
+    public Long getId() {
+        return id;
+    }
+    public String getName() {
+        return name;
+    }
+    public String getNormalizedName() {
+        return normalizedName;
+    }
 
     public void rename(String name) {
         this.name = name.strip().replaceAll("\\s+", " ");

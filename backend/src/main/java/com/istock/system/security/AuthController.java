@@ -2,6 +2,9 @@ package com.istock.system.security;
 
 import com.istock.system.dtos.request.LoginRequest;
 import com.istock.system.dtos.response.LoginResponse;
+import com.istock.system.service.UserService;
+import com.istock.system.dtos.response.UserView;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -16,28 +19,35 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 
 @RestController
-@RequestMapping("/api/public/auth")
+@RequestMapping("/api")
 @Tag(name = "Authentication", description = "Obtain a JWT access token")
 public class AuthController {
 
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
+    private final UserService users;
 
     public AuthController(
             AuthenticationManager authenticationManager,
-            JwtService jwtService
+            JwtService jwtService, UserService users
     ) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
+        this.users = users;
     }
 
-    @PostMapping("/login")
+    @org.springframework.web.bind.annotation.GetMapping("/auth/me")
+    public UserView me(Authentication auth) {
+        return UserView.of(users.findByEmail(auth.getName()));
+    }
+
+    @PostMapping("/public/auth/login")
     @SecurityRequirements
     @Operation(summary = "Log in", description = "Authenticate with email and password. Use the returned token as a Bearer token for protected endpoints.")
     @ApiResponse(responseCode = "200", description = "Authentication succeeded")
     @ApiResponse(responseCode = "401", description = "Invalid credentials")
     public ResponseEntity<LoginResponse> login(
-            @RequestBody LoginRequest request
+            @Valid @RequestBody LoginRequest request
     ) {
         Authentication authentication =
                 authenticationManager.authenticate(
