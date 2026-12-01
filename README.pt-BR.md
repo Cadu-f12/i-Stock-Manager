@@ -45,14 +45,14 @@ Você não pode excluir ou desativar sua própria conta nem remover seu próprio
 
 ### Relatórios
 
-Como Admin, abra **Metadados**. O gráfico por categoria conta as pastilhas atuais e lista também as categorias cadastradas sem pastilhas. Os totais mensais somam unidades de entradas e saídas explícitas, agrupadas pelo horário de São Paulo. Em **Entradas e saídas por mês**, selecione **Pastilhas** ou **Estoque anterior** para consultar cada estoque separadamente. Use os filtros de ano, categoria e produto para restringir a visão mensal.
+Como Admin, abra **Metadados**. O gráfico por categoria conta as pastilhas atuais e lista também as categorias cadastradas sem pastilhas. Os totais mensais somam unidades de entradas e saídas explícitas, agrupadas pelo horário de São Paulo. Use os filtros de ano, categoria e produto para restringir a visão mensal.
 
 Cadastrar um produto ou editar diretamente sua quantidade não conta como entrada ou saída no gráfico mensal. Os filtros de categoria consideram a categoria atual de cada produto.
 
 ## Limitações atuais e ajuda
 
 - A exportação de relatórios está indisponível.
-- **Metadados** reúne as movimentações mensais de pastilhas e os gráficos do estoque anterior em uma única página.
+- **Metadados** reúne as movimentações mensais e as categorias de pastilhas em uma única página.
 - Se o servidor estiver indisponível, contate o responsável pela aplicação. Se uma gravação conflitar com outra alteração, recarregue o estoque; se a sessão expirar, entre novamente.
 
 ## Outras documentações

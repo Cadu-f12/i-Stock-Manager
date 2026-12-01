@@ -74,7 +74,7 @@ class FrontendIntegrationTests {
         String adminToken = createRouteTestSession("admin-routes@example.com", "ADMIN");
         String operatorToken = createRouteTestSession("operator-routes@example.com", "OPERATOR");
         String body = """
-                {"name":"Route user","email":"created-by-routes@example.com","role":"OPERATOR","password":"password123"}
+                {"name":"Route user","email":"created-by-routes@example.com","role":"Operator","active":true,"password":"password123"}
                 """;
 
         for (String base : List.of("/users", "/user")) {
@@ -88,12 +88,12 @@ class FrontendIntegrationTests {
         assertEquals(403, request("POST", "/user/fetchUser", operatorToken, body).statusCode());
 
         assertRouteCrud("/users", "/user", "User", adminToken, body, """
-                {"name":"Updated user","email":"created-by-routes@example.com"}
+                {"name":"Updated user","email":"created-by-routes@example.com","active":true,"role":"Operator"}
                 """);
         var duplicate = request("POST", "/users", adminToken, body.replace(
                 "created-by-routes@example.com", "operator-routes@example.com"));
         assertEquals(409, duplicate.statusCode(), duplicate.body());
-        assertEquals("USER_ALREADY_EXISTS", json.readTree(duplicate.body()).get("error").asText());
+        assertTrue(json.readTree(duplicate.body()).has("message"));
     }
 
     @Test
@@ -112,7 +112,9 @@ class FrontendIntegrationTests {
         for (String base : List.of("/manufacturer", "/supplier", "/user")) {
             assertFalse(paths.propertyNames().stream().anyMatch(path -> path.equals(base) || path.startsWith(base + "/")));
         }
-        for (String path : List.of("/pastilles", "/api/admin/users", "/api/inventory", "/pastilles/categories")) {
+        assertFalse(paths.has("/api/admin/users"));
+        assertFalse(paths.has("/api/inventory"));
+        for (String path : List.of("/pastilles", "/api/auth/me", "/pastilles/categories")) {
             assertTrue(paths.has(path), path);
         }
     }
@@ -179,35 +181,19 @@ class FrontendIntegrationTests {
         assertEquals(200, me.statusCode(), me.body());
         assertTrue(me.body().contains("\"role\":\"Admin\""));
         assertFalse(me.body().contains("password"));
-        assertEquals(200, request("GET", "/api/admin/users", token, null).statusCode());
-        var product = request("POST", "/api/inventory/products", token,
-                "{\"name\":\"Pastilha teste\",\"category\":\"Sem categoria\",\"quantity\":10}");
-        assertEquals(200, product.statusCode(), product.body());
-        var id = Pattern.compile("\"id\":(\\d+)").matcher(product.body());
-        assertTrue(id.find());
-        String movementPath = "/api/inventory/products/" + id.group(1) + "/movements";
-        var moved = request("POST", movementPath, token, "{\"direction\":\"out\",\"quantity\":3,\"version\":0}");
-        assertEquals(200, moved.statusCode(), moved.body());
-        assertTrue(moved.body().contains("\"quantity\":7"));
-        assertEquals(409, request("POST", movementPath, token,
-                "{\"direction\":\"out\",\"quantity\":3,\"version\":0}").statusCode());
-
-        var created = request("POST", "/api/admin/users", token,
+        assertEquals(200, request("GET", "/users", token, null).statusCode());
+        assertEquals(404, request("GET", "/api/inventory", token, null).statusCode());
+        assertEquals(404, request("GET", "/api/admin/users", token, null).statusCode());
+        var created = request("POST", "/users", token,
                 "{\"name\":\"Operator\",\"email\":\"operator@example.com\",\"password\":\"password123\",\"role\":\"Operator\",\"active\":true}");
-        assertEquals(200, created.statusCode(), created.body());
+        assertEquals(201, created.statusCode(), created.body());
         String operatorToken = login("operator@example.com", "password123");
-        assertEquals(403, request("GET", "/api/admin/users", operatorToken, null).statusCode());
-        assertEquals(403, request("GET", "/user", operatorToken, null).statusCode());
-        assertEquals(200, request("GET", "/api/inventory", operatorToken, null).statusCode());
+        assertEquals(403, request("GET", "/users", operatorToken, null).statusCode());
+        assertEquals(409, request("DELETE", "/users/" + admin.getId(), token, null).statusCode());
+        assertEquals(409, request("PUT", "/users/" + admin.getId(), token,
+                "{\"name\":\"Admin\",\"email\":\"integration@example.com\",\"role\":\"Operator\",\"active\":true}").statusCode());
         User operator = users.findByEmail("operator@example.com").orElseThrow();
-        String legacyPath = "/user/updateUser/" + operator.getId();
-        String legacyFields = "\"name\":\"Operator\",\"email\":\"operator@example.com\"";
-        assertEquals(200, request("PUT", legacyPath, token, "{" + legacyFields + "}").statusCode());
-        login(operator.getEmail(), "password123");
-        assertEquals(200, request("PUT", legacyPath, token,
-                "{" + legacyFields + ",\"password\":\"changed123\"}").statusCode());
-        login(operator.getEmail(), "changed123");
-        var update = request("PUT", "/api/admin/users/" + operator.getId(), token,
+        var update = request("PUT", "/user/updateUser/" + operator.getId(), token,
                 "{\"name\":\"Operator\",\"email\":\"operator@example.com\",\"password\":\"newpassword123\",\"role\":\"Operator\",\"active\":true}");
         assertEquals(200, update.statusCode(), update.body());
         login("operator@example.com", "newpassword123");

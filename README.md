@@ -45,14 +45,14 @@ You cannot delete or deactivate your own account or remove your own Admin role t
 
 ### Reports
 
-As Admin, open **Metadados**. The category chart counts current inserts and lists registered categories even when they have no inserts. Monthly totals count units from explicit stock entries and withdrawals, grouped by São Paulo time. In **Entradas e saídas por mês**, choose **Pastilhas** or **Estoque anterior** to view each inventory separately. Use the year, category and product filters to narrow the monthly view.
+As Admin, open **Metadados**. The category chart counts current inserts and lists registered categories even when they have no inserts. Monthly totals count units from explicit stock entries and withdrawals, grouped by São Paulo time. Use the year, category and product filters to narrow the monthly view.
 
 Creating a product or directly editing its quantity does not count as an entry or withdrawal in the monthly chart. Category filters reflect each product's current category.
 
 ## Current limitations and help
 
 - Report export is unavailable.
-- **Metadados** brings monthly insert movements and historical inventory charts together on one page.
+- **Metadados** brings monthly insert movements and category charts together on one page.
 - If the server is unavailable, contact whoever runs the application. If a save conflicts with another change, reload the inventory; if the session expires, sign in again.
 
 ## Other documentation

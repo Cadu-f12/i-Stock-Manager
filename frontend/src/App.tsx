@@ -1,4 +1,4 @@
-﻿import { useEffect, useState } from 'react'
+import { useEffect, useState } from 'react'
 import './App.css'
 import './Select.css'
 import Icon from './Icon'
@@ -7,8 +7,7 @@ import Pastilles from './Pastilles'
 import Reports from './Reports'
 import PageHeader from './PageHeader'
 import type { User } from './usersData'
-import { api } from './api'
-import type { Inventory } from './inventoryData'
+import { domainApi } from './api'
 
 const sections = [
   { hash: '#produtos', screen: 'pastilles', label: 'Pastilhas' },
@@ -38,27 +37,13 @@ function App({ currentUser, onLogout, refreshSession }: {
   const [accountError, setAccountError] = useState('')
   const isAdmin = currentUser.role === 'Admin'
   useEffect(() => {
-    if (isAdmin) api<User[]>('/admin/users').then(setUsers).catch(error => setAccountError(error.message))
+    if (isAdmin) domainApi<User[]>('/users').then(setUsers).catch(error => setAccountError(error.message))
     else setUsers([])
   }, [isAdmin])
   async function logout() {
     try { await onLogout() } catch (error) { setAccountError((error as Error).message) }
   }
-  const [archive, setArchive] = useState<Inventory | null>(null)
-  const [inventoryError, setInventoryError] = useState('')
-  const [reload, setReload] = useState(0)
-  const inventoryReady = archive !== null
-  useEffect(() => {
-    if (!isAdmin || screen !== 'legacyReports') return
-    const controller = new AbortController()
-    setInventoryError('')
-    setArchive(null)
-    api<Inventory>('/inventory', { signal: controller.signal }).then(setArchive)
-      .catch(e => { if (!controller.signal.aborted) setInventoryError(e.message) })
-    return () => controller.abort()
-  }, [screen, isAdmin, reload])
   const inventorySection = sections.find(section => section.screen === screen) ?? (!isAdmin ? sections[0] : undefined)
-  const legacyStatus = <div>{inventoryError ? <><p role="alert" className="form-error">{inventoryError}</p><button className="primary-button" onClick={() => setReload(value => value + 1)}>Tentar novamente</button></> : <p role="status">Carregando estoque…</p>}</div>
   return (
     <div className="app-shell">
       <aside className="sidebar">
@@ -83,7 +68,7 @@ function App({ currentUser, onLogout, refreshSession }: {
       {isAdmin && <Users hidden={screen !== 'users'} users={users} setUsers={setUsers} refreshSession={refreshSession} />}
       {isAdmin && screen === 'legacyReports' && <main id="reports">
         <PageHeader section="Metadados" title="Metadados" description="Consulte a distribuição das pastilhas por categoria e as movimentações mensais." />
-        <Reports products={archive?.products ?? []} categories={archive?.categories ?? []} archiveStatus={inventoryReady ? null : legacyStatus} />
+        <Reports />
       </main>}
     </div>
   )

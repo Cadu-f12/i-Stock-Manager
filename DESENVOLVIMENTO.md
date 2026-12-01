@@ -24,8 +24,7 @@ backend/
   src/main/java/com/istock/system/
     BackendApplication.java   Entrada Spring Boot
     security/                 Login, JWT, BCrypt e autorização
-    inventory/                Estoque usado pelo frontend
-    admin/                    API administrativa e erros de domínio
+    admin/                    Regras de contas e erros de domínio
     controller/UserController.java  API de domínio /users e aliases /user
     service/UserService.java        Serviço legado de usuários
     entities/, repository/    Usuários e modelo legado de pastilhas
@@ -206,30 +205,24 @@ Compose fixa a rede interna em `db:3306`, `backend:8080` e Vite 5173; publica ap
 
 ## Contratos HTTP
 
-Corpos e respostas são JSON. Login público; demais chamadas exigem `Authorization: Bearer <token>`. A API retorna 200 nas operações bem-sucedidas dos controllers atuais, inclusive criação; exclusão de usuário retorna corpo vazio.
+Corpos e respostas são JSON. Login público; demais chamadas exigem `Authorization: Bearer <token>`. A criação de usuário retorna 201; sua exclusão retorna corpo vazio.
 
 | Método e rota | Entrada / saída e acesso |
 | --- | --- |
 | `POST /api/public/auth/login` | `{email,password}` → `{accessToken,tokenType}` |
 | `GET /api/auth/me` | Usuário atual `{id,name,email,active,role}` |
-| `GET /api/admin/users` | Lista de usuários; Admin |
-| `POST /api/admin/users` | `{name,email,active,role,password}` → usuário; Admin |
-| `PUT /api/admin/users/{id}` | Mesmo formato; senha vazia/ausente mantém a anterior; Admin |
-| `DELETE /api/admin/users/{id}` | Exclui conta; Admin |
-| `GET /api/inventory` | `{products,categories}`; qualquer conta autenticada ativa |
-| `POST /api/inventory/products` | `{name,category,quantity}` → produto |
-| `PUT /api/inventory/products/{id}` | `{name,category,quantity,version}` → produto |
-| `POST /api/inventory/products/{id}/movements` | `{direction,quantity,version}`, direção `in` ou `out` → produto |
-| `POST /api/inventory/categories` | `{name}` → `{name}` |
-| `DELETE /api/inventory/categories?name=...` | Nome codificado para URL → estoque atualizado |
+| `GET /users`, `GET /users/{id}` | Lista ou consulta usuário; Admin |
+| `POST /users` | `{name,email,active,role,password}` → usuário, 201; Admin |
+| `PUT /users/{id}` | Mesmo formato; senha vazia ou ausente mantém a anterior; Admin |
+| `DELETE /users/{id}` | Exclui conta; Admin |
 
-Produto: `{id,version,name,category,quantity,updatedAt,history}`. `updatedAt` é data `YYYY-MM-DD`; cada histórico contém `{author,userId,at,changes}`, com instante ISO e lista de descrições. Histórico mais recente primeiro. A API anterior `/api/inventory` não oferece exclusão de produto nem paginação no servidor.
+As respostas de usuários têm `{id,name,email,active,role}` e não incluem senha. Os aliases `/user` usam as mesmas validações e respostas.
 
 `ApiErrors` converte validações em 400, ausências em 404 e conflitos de saldo, categoria, duplicidade ou versão em 409, com `{message}`. A segurança responde 401/403 com `{status,error,message}`. O cliente trata também indisponibilidade 502/503/504 e falha de rede. Em 409, recarregue o estoque antes de tentar salvar novamente.
 
-A API de domínio `/users` e seus aliases legados `/user` exigem Admin. Ela usa `UserService`, `UserRequestDTO` e `UserResponseDTO`, com regras próprias para exclusão de contas e alteração de senha. A tela de usuários usa `/api/admin/users`, que aplica as validações de `AdminUserService`. A senha tem serialização somente de entrada. Os hashes `#relatorios-produtos` e `#relatorios` abrem a mesma tela administrativa. O gráfico mensal permite selecionar a origem. Para pastilhas, usa a categoria atual em `GET /pastilles` e consulta `GET /movement?from=...&to=...` e os gráficos do estoque anterior consultam `GET /api/inventory`, com carregamento independente.
+A interface usa `/users` e `GET /api/auth/me`. As regras de administração também se aplicam aos aliases `/user`. Os hashes `#relatorios-produtos` e `#relatorios` abrem Metadados, que usa `GET /pastilles`, categorias e `/movement`.
 
-Os endereços #produtos e #estoque abrem a mesma lista. Fabricantes e fornecedores usam #fabricantes e #fornecedores. Apenas o relatório histórico lê /api/inventory. A tela operacional usa as rotas de domínio pela mesma origem e pelo mesmo cliente JWT. O proxy Vite encaminha `/api`, `/pastilles`, `/movement`, `/reason-movement`, `/manufacturers`, `/suppliers` e `/users` ao backend e aceita os caminhos singulares anteriores desses três últimos domínios. O formulário consulta `GET /reason-movement?is_active=true`. O alias anterior `GET /movement/reasons` continua disponível.
+Os endereços #produtos e #estoque abrem a mesma lista. O proxy Vite encaminha as rotas de domínio e os aliases anteriores ao backend.
 
 | Método e rota | Contrato |
 | --- | --- |
@@ -264,18 +257,9 @@ O navegador mantém `istock.accessToken` em `sessionStorage`. `AuthGate` consult
 
 ## Estoque, relatórios e persistência
 
-`InventoryService` é transacional. Saldo inteiro entre 0 e 999999999; movimentação inteira entre 1 e 999999999. Saldo insuficiente/excedido gera 409. Atualizações e movimentos exigem a versão recebida na consulta, além de `@Version` para concorrência otimista. Nomes de produto/categoria são aparados e têm espaços consecutivos reduzidos, com limites de 120/60 caracteres.
+Relatórios usam o catálogo atual de pastilhas e as movimentações registradas. O gráfico de categorias inclui categorias vazias e pastilhas com saldo zero; o mensal soma entradas e saídas no horário de São Paulo.
 
-Categorias usam unicidade por nome normalizado sem acentos e sem distinção de caixa, índice único e consulta com lock pessimista. `Sem categoria` representa associação nula, sempre integra a listagem e não pode ser excluída. Excluir categoria move os produtos para essa associação nula e registra histórico na mesma transação. Edição sem mudanças não acrescenta histórico.
-
-O autor e seu ID vêm da conta autenticada, nunca do corpo da requisição. A data de atualização usa `America/Sao_Paulo`; o evento armazena `Instant`. A descrição persistida é dividida em linhas ao montar `changes`.
-
-Relatórios são calculados no navegador a partir do estoque completo. O gráfico por categoria cruza `GET /pastilles` com `GET /pastilles/categories`, incluindo categorias vazias e pastilhas com saldo zero; o mensal soma unidades apenas de descrições explícitas `Entrada de ... unidade(s): ...` / `Saída de ... unidade(s): ...`. Cadastro e edição direta de saldo não entram nessa soma. Filtros usam a categoria atual do produto, não uma categoria histórica. O agrupamento mensal usa `America/Sao_Paulo`. A tela de relatórios aparece apenas para Admin, mas os dados de estoque/histórico também estão acessíveis a Operator na API.
-
-Existem dois modelos sem sincronização:
-
-- `inventory_product`, `inventory_category`, `inventory_product_history`: usados nas telas.
-- `Pastille`, `Movement`, `Manufacturer`, `Supplier`, `ReasonMovement`: modelo legado com SKU, estoque mínimo, fabricantes, fornecedores e motivos. A API autenticada expõe `/pastilles` (cadastro, consulta, edição e exclusão), `/manufacturers` e `/suppliers` (CRUD). O catálogo de categorias de pastilhas usa `GET/POST /pastilles/categories` e `PUT /pastilles/categories/{id}` com `name` de até 60 caracteres. A relação opcional usa `pastilles.category_id` e a tabela `pastille_category`, independente das categorias anteriores. Em `/pastilles`, envie `category: {"id": 1}` para atribuir ou `category: {"id": null}` para remover. Omitir `category` na edição preserva o vínculo. O cadastro e a edição aceitam `supplier_ids` (lista de IDs de fornecedores). Na edição, omitir o campo preserva os vínculos e enviar uma lista vazia remove todos. A listagem retorna os nomes em `suppliers`. O filtro `GET /pastilles?on_alert=true` considera saldo até cinco unidades acima do mínimo. Consulte os contratos em `/swagger-ui.html` ou `/v3/api-docs` no backend.
+Tabelas `inventory_product`, `inventory_category` e `inventory_product_history` de instalações anteriores permanecem no banco, sem leitura pela aplicação ou migração automática. Não as apague sem planejamento de backup e migração.
 
 O seed só executa com `--seed`; Compose e o script Windows fornecem esse argumento por padrão. Preserva a conta inicial quando seu e-mail já existe; completa os cadastros de demonstração ausentes. Se o histórico estiver vazio, gera movimentos apenas para as pastilhas criadas na mesma execução. Não preenche `inventory_*`.
 
@@ -303,7 +287,7 @@ Em `backend`, com JDK 21:
 
 O build frontend gera `frontend/dist`; Maven gera `backend/target/system-0.0.1-SNAPSHOT.jar`. Para executar o JAR, configure o ambiente e use `java -jar target/system-0.0.1-SNAPSHOT.jar` dentro de `backend`. Produção requer servidor para `dist` e encaminhamento `/api` à API. O Compose atual executa Maven/Vite de desenvolvimento; não é empacotamento de produção.
 
-`FrontendIntegrationTests` usa H2 e MockMvc com Spring Security real: login, perfis, token inválido, versão obsoleta, movimentação, troca de senha, conta inativa e excluída. `BackendApplicationTests` verifica inicialização do contexto. Testes frontend cobrem cabeçalhos JSON/Bearer, 401/403, categorias e cálculos mensais.
+`FrontendIntegrationTests` usa H2 e MockMvc com Spring Security real: login, perfis, token inválido, movimentação, troca de senha, conta inativa e excluída. `BackendApplicationTests` verifica inicialização do contexto. Testes frontend cobrem cabeçalhos JSON/Bearer, 401/403, categorias e cálculos mensais.
 
 Na revisão documental de 09/11/2026, **`npm test` passou: 5 testes**, com Node v26.12.1. Build, lint, testes Java, Docker e validação visual não foram executados nesta revisão; os comandos acima foram conferidos nos arquivos de configuração. Não foi localizado JDK 21 nem Docker entre os comandos disponíveis no PATH consultado. H2 nos testes não comprova compatibilidade operacional com MySQL.
 

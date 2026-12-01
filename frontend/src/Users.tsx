@@ -3,7 +3,7 @@ import Select from './Select'
 import { useEffect, useRef, useState } from 'react'
 import type { Dispatch, FormEvent, SetStateAction } from 'react'
 import Icon from './Icon'
-import { api } from './api'
+import { domainApi } from './api'
 import type { User } from './usersData'
 
 const normalize = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('pt-BR')
@@ -47,7 +47,7 @@ export default function Users({ hidden, users, setUsers, refreshSession }: { hid
     if (busy) return
     setBusy(true); setError('')
     try {
-      const user = await api<User>(selected ? `/admin/users/${selected.id}` : '/admin/users', {
+      const user = await domainApi<User>(selected ? `/users/${selected.id}` : '/users', {
         method: selected ? 'PUT' : 'POST',
         body: JSON.stringify({ name, email, active: data.get('status') === 'active', role: data.get('role'), password: data.get('password') }),
       })
@@ -62,7 +62,7 @@ export default function Users({ hidden, users, setUsers, refreshSession }: { hid
     if (!selected || busy) return
     setBusy(true); setError('')
     try {
-      await api(`/admin/users/${selected.id}`, { method: 'DELETE' })
+      await domainApi(`/users/${selected.id}`, { method: 'DELETE' })
       setUsers(current => current.filter(user => user.id !== selected.id))
       setNotice(`${selected.name}: usuário excluído.`)
       setModal(null)
