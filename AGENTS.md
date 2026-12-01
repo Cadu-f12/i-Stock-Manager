@@ -56,7 +56,7 @@ Para alto impacto, aprofunde dependências, compatibilidade, migração e regres
 ## Mapa e fluxos
 
 - `frontend/src/main.tsx` → `AuthGate.tsx` → `App.tsx`: autenticação, estado e telas por hash; `api.ts` centraliza HTTP.
-- `Pastilles.tsx`: produtos, categorias, movimentações e histórico.
+- `Pastilles.tsx`: produtos, categorias, movimentações e histórico. A rota `/pastilles/categories` usa DTOs e `PastilleCategoryService`; erros de domínio seguem `ApiError`.
 - `Users.tsx`/`usersData.ts`: gestão administrativa; `Reports.tsx`/`reportData.ts`: agregações do estoque recebido.
 - `backend/src/main/java/com/istock/system/security`: JWT, login e autorização.
 - `admin/AdminUserService` e `ApiErrors`: regras de usuários e erros da API atual.

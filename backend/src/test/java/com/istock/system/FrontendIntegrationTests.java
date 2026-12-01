@@ -47,6 +47,37 @@ class FrontendIntegrationTests {
     }
 
     @Test
+    void categoryRouteContracts() throws Exception {
+        String token = createRouteTestSession("category-routes@example.com", "OPERATOR");
+        String base = "/pastilles/categories";
+        assertEquals(401, request("GET", base, null, null).statusCode());
+        for (String name : List.of(" ", "x".repeat(61))) {
+            Result invalid = request("POST", base, token, "{\"name\":\"" + name + "\"}");
+            assertEquals(400, invalid.statusCode());
+            assertEquals("VALIDATION_ERROR", json.readTree(invalid.body()).get("error").asText());
+            assertEquals("name", json.readTree(invalid.body()).get("fields").get(0).get("field").asText());
+        }
+        Result created = request("POST", base, token, "{\"name\":\"Cátegorias Route\"}");
+        assertEquals(201, created.statusCode(), created.body());
+        var category = json.readTree(created.body());
+        assertEquals(Set.of("id", "name"), category.propertyNames());
+        long id = category.get("id").asLong();
+        Result duplicate = request("POST", base, token, "{\"name\":\"categorias route\"}");
+        assertEquals(409, duplicate.statusCode());
+        assertEquals("PASTILLE_CATEGORY_ALREADY_EXISTS", json.readTree(duplicate.body()).get("error").asText());
+        assertEquals(409, request("POST", base, token, "{\"name\":\"Sem categoria\"}").statusCode());
+        Result renamed = request("PUT", base + "/" + id, token, "{\"name\":\"Route renamed\"}");
+        assertEquals(200, renamed.statusCode());
+        var rows = json.readTree(request("GET", base, token, null).body());
+        var row = rows.valueStream().filter(item -> item.get("id").asLong() == id).findFirst().orElseThrow();
+        assertEquals(0, row.get("pastilleCount").asLong());
+        assertEquals(200, request("DELETE", base + "/" + id, token, null).statusCode());
+        Result missing = request("DELETE", base + "/" + id, token, null);
+        assertEquals(404, missing.statusCode());
+        assertEquals("PASTILLE_CATEGORY_NOT_FOUND", json.readTree(missing.body()).get("error").asText());
+    }
+
+    @Test
     void catalogCrudSharesRecordsWithLegacyRoutes() throws Exception {
         String token = createRouteTestSession("catalog-routes@example.com", "OPERATOR");
         assertRouteCrud("/manufacturers", "/manufacturer", "Manufacturer", token,
@@ -114,6 +145,23 @@ class FrontendIntegrationTests {
         }
         assertFalse(paths.has("/api/admin/users"));
         assertFalse(paths.has("/api/inventory"));
+        var categories = paths.get("/pastilles/categories");
+        var categoryItem = paths.get("/pastilles/categories/{id}");
+        for (String operation : List.of("get", "post")) {
+            assertEquals("Pastille Categories", categories.get(operation).get("tags").get(0).asText());
+            assertTrue(categories.get(operation).get("responses").has("401"));
+        }
+        for (String operation : List.of("put", "delete")) {
+            var spec = categoryItem.get(operation);
+            assertEquals("Pastille Categories", spec.get("tags").get(0).asText());
+            for (String status : List.of("200", "400", "401", "404", "409")) {
+                assertTrue(spec.get("responses").has(status), operation + " " + status);
+            }
+        }
+        assertTrue(categories.get("post").get("responses").has("201"));
+        assertTrue(categories.get("post").get("responses").has("409"));
+        assertTrue(json.readTree(response.body()).get("components").get("schemas")
+                .get("PastilleCategoryListDTO").get("properties").has("pastilleCount"));
         for (String path : List.of("/pastilles", "/api/auth/me", "/pastilles/categories")) {
             assertTrue(paths.has(path), path);
         }
@@ -244,7 +292,9 @@ class FrontendIntegrationTests {
                 """.formatted(maker.getId(), vendor.getId(), categoryId));
         assertEquals(201, product.statusCode(), product.body());
         long id = json.readTree(product.body()).get("id").asLong();
-        assertEquals(409, request("DELETE", deleteCategory, token, null).statusCode());
+        Result linkedCategory = request("DELETE", deleteCategory, token, null);
+        assertEquals(409, linkedCategory.statusCode());
+        assertEquals("PASTILLE_CATEGORY_IN_USE", json.readTree(linkedCategory.body()).get("error").asText());
         var rows = json.readTree(request("GET", catalog, token, null).body());
         var listed = rows.valueStream().filter(c -> c.get("id").asLong() == categoryId).findFirst().orElseThrow();
         assertEquals(1, listed.get("pastilleCount").asLong());

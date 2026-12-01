@@ -139,6 +139,24 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error);
     }
 
+    @ExceptionHandler(PastilleCategoryNotFound.class)
+    public ResponseEntity<ApiError> handleCategoryNotFound(PastilleCategoryNotFound ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiError(404, "PASTILLE_CATEGORY_NOT_FOUND", ex.getMessage()));
+    }
+
+    @ExceptionHandler(PastilleCategoryAlreadyExists.class)
+    public ResponseEntity<ApiError> handleCategoryAlreadyExists(PastilleCategoryAlreadyExists ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiError(409, "PASTILLE_CATEGORY_ALREADY_EXISTS", ex.getMessage()));
+    }
+
+    @ExceptionHandler(PastilleCategoryInUse.class)
+    public ResponseEntity<ApiError> handleCategoryInUse(PastilleCategoryInUse ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new ApiError(409, "PASTILLE_CATEGORY_IN_USE", ex.getMessage()));
+    }
+
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ApiError> handleMethodArgumentTypeMismatch(
             MethodArgumentTypeMismatchException ex

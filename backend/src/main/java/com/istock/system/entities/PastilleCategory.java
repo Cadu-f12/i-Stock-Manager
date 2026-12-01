@@ -1,6 +1,5 @@
 package com.istock.system.entities;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import java.text.Normalizer;
 import java.util.Locale;
@@ -21,7 +20,6 @@ public class PastilleCategory {
     public String getName() {
         return name;
     }
-    @JsonIgnore
     public String getNormalizedName() {
         return normalizedName;
     }
