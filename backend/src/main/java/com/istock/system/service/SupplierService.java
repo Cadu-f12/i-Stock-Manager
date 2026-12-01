@@ -93,18 +93,17 @@ public class SupplierService {
 
         supplier.setName(dto.name());
         supplier.setContact(dto.contact());
-        supplier.setPastilles(pastilles);
+        supplier.getPastilles().clear();
+        supplier.getPastilles().addAll(pastilles);
 
-        Supplier savedSupplier = supplierRepository.save(supplier);
-
-        removeSupplierFromPastilles(previousPastilles, savedSupplier);
-        addSupplierToPastilles(pastilles, savedSupplier);
+        removeSupplierFromPastilles(previousPastilles, supplier);
+        addSupplierToPastilles(pastilles, supplier);
 
         Set<Pastille> affectedPastilles = new LinkedHashSet<>(previousPastilles);
         affectedPastilles.addAll(pastilles);
         pastilleRepository.saveAll(affectedPastilles);
 
-        return supplierMapper.toResponseDTO(savedSupplier);
+        return supplierMapper.toResponseDTO(supplier);
     }
 
     @Transactional

@@ -12,6 +12,7 @@ type Reason = { id: number; description: string; type: 'IN' | 'OUT' }
 type Movement = { id: number; date_time: string; quantity: number; reason: Reason; user: { name: string } }
 type Detail = { category: Category | null; manufacturer: Partner | null; suppliers: Partner[] }
 type Catalog = 'manufacturer' | 'supplier'
+const partnerRoutes = { manufacturer: '/manufacturers', supplier: '/suppliers' } as const
 type Action = { kind: 'deleteCategory'; category: Category } | { kind: 'deletePartner'; catalog: Catalog; partner: Partner } | { kind: 'reason'; reason?: Reason; active?: boolean } | { kind: 'deactivate'; reason: Reason } | { kind: 'delete'; item: Item } | { kind: 'category'; category?: Category } | { kind: 'new' } | { kind: 'edit' | 'history'; item: Item } | { kind: 'move'; item: Item; direction: Reason['type'] } | { kind: 'partner'; catalog: Catalog; partner?: Partner }
 
 function PastilleDialog({ action, close, saved }: { action: Action; close: () => void; saved: (message: string) => void }) {
@@ -47,8 +48,8 @@ function PastilleDialog({ action, close, saved }: { action: Action; close: () =>
       }
       if (action.kind === 'edit' || action.kind === 'new') {
         const [makers, vendors, categoryList] = await Promise.all([
-          domainApi<Partner[]>('/manufacturer', options),
-          domainApi<Partner[]>('/supplier', options),
+          domainApi<Partner[]>(partnerRoutes.manufacturer, options),
+          domainApi<Partner[]>(partnerRoutes.supplier, options),
           domainApi<Category[]>('/pastilles/categories', options),
         ])
         setManufacturers(makers)
@@ -95,7 +96,7 @@ function PastilleDialog({ action, close, saved }: { action: Action; close: () =>
         await domainApi(`/pastilles/categories/${action.category.id}`, { method: 'DELETE' })
         saved('Categoria excluída.')
       } else if (action.kind === 'deletePartner') {
-        const route = action.catalog === 'supplier' ? '/supplier/deleteSupplier' : '/manufacturer/deleteManufacturer'
+        const route = partnerRoutes[action.catalog]
         await domainApi(`${route}/${action.partner.id}`, { method: 'DELETE' })
         saved(action.catalog === 'supplier' ? 'Fornecedor excluído.' : 'Fabricante excluído.')
       } else if (action.kind === 'delete') {
@@ -118,9 +119,9 @@ function PastilleDialog({ action, close, saved }: { action: Action; close: () =>
         saved('Categoria salva.')
       } else if (action.kind === 'partner') {
         const { catalog, partner } = action
-        const resource = catalog === 'supplier' ? 'Supplier' : 'Manufacturer'
-        const path = partner ? `update${resource}/${partner.id}` : `create${resource}`
-        await domainApi(`/${catalog}/${path}`, { method: partner ? 'PUT' : 'POST', body: JSON.stringify({ name: value('name'), contact: value('contact'), pastilles: catalog === 'supplier' ? partner?.pastilles.map(p => ({ id: p.id })) ?? [] : undefined }) })
+        const route = partnerRoutes[catalog]
+        const path = partner ? `${route}/${partner.id}` as const : route
+        await domainApi(path, { method: partner ? 'PUT' : 'POST', body: JSON.stringify({ name: value('name'), contact: value('contact'), pastilles: catalog === 'supplier' ? partner?.pastilles.map(p => ({ id: p.id })) ?? [] : undefined }) })
         saved('Cadastro salvo.')
       }
     } catch (e) { setError((e as Error).message) }
@@ -228,7 +229,7 @@ export default function Pastilles({ tab, children }: { tab: 'pastilles' | 'categ
       ? domainApi<Item[]>(alertOnly ? '/pastilles?on_alert=true' : '/pastilles', options).then(setItems)
       : tab === 'reasons' ? domainApi<Reason[]>(`/reason-movement?is_active=${activeReasons}`, options).then(setReasons)
       : tab === 'categories' ? domainApi<(Category & { pastilleCount: number })[]>('/pastilles/categories', options).then(setCategories)
-      : domainApi<Partner[]>(`/${tab}`, options).then(setPartners)
+      : domainApi<Partner[]>(partnerRoutes[tab], options).then(setPartners)
     load.catch(e => { if (!controller.signal.aborted) setError(e.message) })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()

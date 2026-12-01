@@ -26,7 +26,7 @@ backend/
     security/                 Login, JWT, BCrypt e autorização
     inventory/                Estoque usado pelo frontend
     admin/                    API administrativa e erros de domínio
-    controller/UserController.java  API legada /user
+    controller/UserController.java  API de domínio /users e aliases /user
     service/UserService.java        Serviço legado de usuários
     entities/, repository/    Usuários e modelo legado de pastilhas
     dtos/                     DTOs de autenticação e modelo legado
@@ -227,9 +227,9 @@ Produto: `{id,version,name,category,quantity,updatedAt,history}`. `updatedAt` é
 
 `ApiErrors` converte validações em 400, ausências em 404 e conflitos de saldo, categoria, duplicidade ou versão em 409, com `{message}`. A segurança responde 401/403 com `{status,error,message}`. O cliente trata também indisponibilidade 502/503/504 e falha de rede. Em 409, recarregue o estoque antes de tentar salvar novamente.
 
-A API legada exige Admin: `GET /user`, `GET /user/{id}`, `POST /user/createUser`, `POST /user/fetchUser`, `PUT /user/updateUser/{id}`, `DELETE /user/deleteUser/{id}`. Ela usa `UserService`, `UserRequestDTO` e `UserResponseDTO`, com validações diferentes de `AdminUserService`; não pressupor proteção contra autoexclusão nem a mesma política de senhas. A senha tem serialização somente de entrada. Os hashes `#relatorios-produtos` e `#relatorios` abrem a mesma tela administrativa. O gráfico mensal permite selecionar a origem. Para pastilhas, usa a categoria atual em `GET /pastilles` e consulta `GET /movement?from=...&to=...` e os gráficos do estoque anterior consultam `GET /api/inventory`, com carregamento independente.
+A API de domínio `/users` e seus aliases legados `/user` exigem Admin. Ela usa `UserService`, `UserRequestDTO` e `UserResponseDTO`, com regras próprias para exclusão de contas e alteração de senha. A tela de usuários usa `/api/admin/users`, que aplica as validações de `AdminUserService`. A senha tem serialização somente de entrada. Os hashes `#relatorios-produtos` e `#relatorios` abrem a mesma tela administrativa. O gráfico mensal permite selecionar a origem. Para pastilhas, usa a categoria atual em `GET /pastilles` e consulta `GET /movement?from=...&to=...` e os gráficos do estoque anterior consultam `GET /api/inventory`, com carregamento independente.
 
-Os endereços #produtos e #estoque abrem a mesma lista. Fabricantes e fornecedores usam #fabricantes e #fornecedores. Apenas o relatório histórico lê /api/inventory. A tela operacional usa as rotas de domínio pela mesma origem e pelo mesmo cliente JWT. O proxy Vite encaminha /pastilles, /movement, /reason-movement, /manufacturer e /supplier ao backend. O formulário consulta `GET /reason-movement?is_active=true`. O alias anterior `GET /movement/reasons` continua disponível.
+Os endereços #produtos e #estoque abrem a mesma lista. Fabricantes e fornecedores usam #fabricantes e #fornecedores. Apenas o relatório histórico lê /api/inventory. A tela operacional usa as rotas de domínio pela mesma origem e pelo mesmo cliente JWT. O proxy Vite encaminha `/api`, `/pastilles`, `/movement`, `/reason-movement`, `/manufacturers`, `/suppliers` e `/users` ao backend e aceita os caminhos singulares anteriores desses três últimos domínios. O formulário consulta `GET /reason-movement?is_active=true`. O alias anterior `GET /movement/reasons` continua disponível.
 
 | Método e rota | Contrato |
 | --- | --- |
@@ -240,7 +240,17 @@ Os endereços #produtos e #estoque abrem a mesma lista. Fabricantes e fornecedor
 | DELETE /reason-movement/{id} | Desativa o motivo, preserva o histórico e retorna 204. |
 | DELETE /pastilles/{id} | Bloqueia a pastilha, remove os vínculos com fornecedores, suas movimentações e o cadastro na mesma transação. Retorna 204. Fornecedores, fabricante e categoria permanecem cadastrados. |
 
-A listagem `GET /pastilles/categories` inclui `pastilleCount` por categoria. A opção “Sem categoria” representa um vínculo nulo. As rotas autenticadas `DELETE /pastilles/categories/{id}`, `DELETE /manufacturer/deleteManufacturer/{id}` e `DELETE /supplier/deleteSupplier/{id}` retornam 200 com o cadastro excluído ou 409 quando há pastilhas vinculadas.
+Fabricantes, fornecedores e usuários seguem o padrão de Pastilles. Use `GET` e `POST` em `/manufacturers`, `/suppliers` ou `/users` para listar ou criar. Use `GET`, `PUT` e `DELETE` com `/{id}` para consultar, atualizar ou excluir. O Swagger apresenta esses caminhos canônicos.
+
+Os caminhos abaixo continuam ativos para clientes existentes, com os mesmos corpos, respostas e permissões, e ficam fora do Swagger.
+
+| Domínio | Listar e consultar | Criar | Atualizar | Excluir | Busca exata |
+| --- | --- | --- | --- | --- | --- |
+| Fabricantes | `GET /manufacturer`, `GET /manufacturer/{id}` | `POST /manufacturer/createManufacturer` | `PUT /manufacturer/updateManufacturer/{id}` | `DELETE /manufacturer/deleteManufacturer/{id}` | `POST /manufacturer/fetchManufacturer` (nome) |
+| Fornecedores | `GET /supplier`, `GET /supplier/{id}` | `POST /supplier/createSupplier` | `PUT /supplier/updateSupplier/{id}` | `DELETE /supplier/deleteSupplier/{id}` | `POST /supplier/fetchSupplier` (nome) |
+| Usuários | `GET /user`, `GET /user/{id}` | `POST /user/createUser` | `PUT /user/updateUser/{id}` | `DELETE /user/deleteUser/{id}` | `POST /user/fetchUser` (e-mail) |
+
+A listagem `GET /pastilles/categories` inclui `pastilleCount` por categoria. A opção “Sem categoria” representa um vínculo nulo. As rotas autenticadas `DELETE /pastilles/categories/{id}`, `DELETE /manufacturers/{id}` e `DELETE /suppliers/{id}` retornam 200 com o cadastro excluído ou 409 quando há pastilhas vinculadas.
 
 A API de pastilhas oferece `GET /movement` com filtros opcionais `pastille_id`, `user_id`, `type` (IN/OUT), `from` e `to` (datas inclusivas), além de `GET /movement/{id}`. Para registrar, envie `POST /movement` com `{"pastille":1,"reason_movement_id":2,"quantity":3}`, usando IDs existentes. O tipo vem do motivo ativo e o autor vem do JWT. Para uma entrada de uso único, envie `{"pastille":1,"custom_reason":"Retorno da bancada","quantity":3}`. Informe exatamente uma das duas formas de motivo. O texto aceita até 80 caracteres e precisa conter conteúdo. A resposta e o histórico retornam `reason: {"id":null,"description":"Retorno da bancada","type":"IN"}`. O catálogo não recebe um registro. A operação altera o saldo da pastilha na mesma transação do registro.
 
@@ -265,7 +275,7 @@ Relatórios são calculados no navegador a partir do estoque completo. O gráfic
 Existem dois modelos sem sincronização:
 
 - `inventory_product`, `inventory_category`, `inventory_product_history`: usados nas telas.
-- `Pastille`, `Movement`, `Manufacturer`, `Supplier`, `ReasonMovement`: modelo legado com SKU, estoque mínimo, fabricantes, fornecedores e motivos. A API autenticada expõe `/pastilles` (cadastro, consulta, edição e exclusão), `/manufacturer` e `/supplier` (CRUD). O catálogo de categorias de pastilhas usa `GET/POST /pastilles/categories` e `PUT /pastilles/categories/{id}` com `name` de até 60 caracteres. A relação opcional usa `pastilles.category_id` e a tabela `pastille_category`, independente das categorias anteriores. Em `/pastilles`, envie `category: {"id": 1}` para atribuir ou `category: {"id": null}` para remover. Omitir `category` na edição preserva o vínculo. O cadastro e a edição aceitam `supplier_ids` (lista de IDs de fornecedores). Na edição, omitir o campo preserva os vínculos e enviar uma lista vazia remove todos. A listagem retorna os nomes em `suppliers`. O filtro `GET /pastilles?on_alert=true` considera saldo até cinco unidades acima do mínimo. Consulte os contratos em `/swagger-ui.html` ou `/v3/api-docs` no backend.
+- `Pastille`, `Movement`, `Manufacturer`, `Supplier`, `ReasonMovement`: modelo legado com SKU, estoque mínimo, fabricantes, fornecedores e motivos. A API autenticada expõe `/pastilles` (cadastro, consulta, edição e exclusão), `/manufacturers` e `/suppliers` (CRUD). O catálogo de categorias de pastilhas usa `GET/POST /pastilles/categories` e `PUT /pastilles/categories/{id}` com `name` de até 60 caracteres. A relação opcional usa `pastilles.category_id` e a tabela `pastille_category`, independente das categorias anteriores. Em `/pastilles`, envie `category: {"id": 1}` para atribuir ou `category: {"id": null}` para remover. Omitir `category` na edição preserva o vínculo. O cadastro e a edição aceitam `supplier_ids` (lista de IDs de fornecedores). Na edição, omitir o campo preserva os vínculos e enviar uma lista vazia remove todos. A listagem retorna os nomes em `suppliers`. O filtro `GET /pastilles?on_alert=true` considera saldo até cinco unidades acima do mínimo. Consulte os contratos em `/swagger-ui.html` ou `/v3/api-docs` no backend.
 
 O seed só executa com `--seed`; Compose e o script Windows fornecem esse argumento por padrão. Preserva a conta inicial quando seu e-mail já existe; completa os cadastros de demonstração ausentes. Se o histórico estiver vazio, gera movimentos apenas para as pastilhas criadas na mesma execução. Não preenche `inventory_*`.
 

@@ -6,11 +6,21 @@ import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
+import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.util.Set;
+
 @Configuration
 public class OpenApiConfig {
+
+    @Bean
+    public OpenApiCustomizer hideLegacyCatalogAndUserPaths() {
+        Set<String> legacyResources = Set.of("/manufacturer", "/supplier", "/user");
+        return api -> api.getPaths().keySet().removeIf(path -> legacyResources.stream()
+                .anyMatch(resource -> path.equals(resource) || path.startsWith(resource + "/")));
+    }
 
     @Bean
     public OpenAPI iStockOpenAPI() {

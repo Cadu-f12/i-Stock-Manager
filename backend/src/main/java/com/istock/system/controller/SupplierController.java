@@ -17,7 +17,6 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@RequestMapping("/supplier")
 @Tag(name = "Suppliers", description = "Supplier contacts and pastille associations")
 public class SupplierController {
 
@@ -27,7 +26,7 @@ public class SupplierController {
         this.supplierService = supplierService;
     }
 
-    @GetMapping("/{id}")
+    @GetMapping({"/suppliers/{id}", "/supplier/{id}"})
     @Operation(summary = "Get a supplier by ID")
     @ApiResponse(responseCode = "200", description = "Supplier returned")
     @ApiResponse(responseCode = "401", description = "Authentication required")
@@ -38,7 +37,7 @@ public class SupplierController {
         return supplierService.getSupplier(id);
     }
 
-    @GetMapping
+    @GetMapping({"/suppliers", "/supplier"})
     @Operation(summary = "List suppliers")
     @ApiResponse(responseCode = "200", description = "Suppliers returned")
     @ApiResponse(responseCode = "401", description = "Authentication required")
@@ -46,7 +45,7 @@ public class SupplierController {
         return supplierService.getAllSuppliers();
     }
 
-    @PostMapping("/createSupplier")
+    @PostMapping({"/suppliers", "/supplier/createSupplier"})
     @Operation(summary = "Create a supplier")
     @ApiResponse(responseCode = "201", description = "Supplier created")
     @ApiResponse(responseCode = "400", description = "One or more pastilles were not found", content = @Content(schema = @Schema(implementation = ApiError.class)))
@@ -59,7 +58,7 @@ public class SupplierController {
                 .body(response);
     }
 
-    @PostMapping("/fetchSupplier")
+    @PostMapping("/supplier/fetchSupplier")
     @Operation(summary = "Find a supplier by name", description = "Uses the name from the request body to find a supplier.")
     @ApiResponse(responseCode = "200", description = "Supplier returned")
     @ApiResponse(responseCode = "401", description = "Authentication required")
@@ -68,7 +67,7 @@ public class SupplierController {
         return supplierService.fetchSupplier(dto.name());
     }
 
-    @PutMapping("/updateSupplier/{id}")
+    @PutMapping({"/suppliers/{id}", "/supplier/updateSupplier/{id}"})
     @Operation(summary = "Update a supplier")
     @ApiResponse(responseCode = "200", description = "Supplier updated")
     @ApiResponse(responseCode = "400", description = "One or more pastilles were not found", content = @Content(schema = @Schema(implementation = ApiError.class)))
@@ -79,7 +78,7 @@ public class SupplierController {
         return supplierService.updateSupplier(id, dto);
     }
 
-    @DeleteMapping("/deleteSupplier/{id}")
+    @DeleteMapping({"/suppliers/{id}", "/supplier/deleteSupplier/{id}"})
     @Operation(summary = "Delete a supplier")
     @ApiResponse(responseCode = "200", description = "Supplier deleted")
     @ApiResponse(responseCode = "401", description = "Authentication required")

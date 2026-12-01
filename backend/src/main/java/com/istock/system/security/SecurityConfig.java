@@ -39,7 +39,7 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/api/public/**").permitAll()
-                        .requestMatchers("/api/admin/**", "/user", "/user/**").hasRole("ADMIN")
+                        .requestMatchers("/api/admin/**", "/users", "/users/**", "/user", "/user/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
 

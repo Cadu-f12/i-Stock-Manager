@@ -62,7 +62,7 @@ Para alto impacto, aprofunde dependências, compatibilidade, migração e regres
 - `inventory/InventoryController` e `InventoryService`: consulta e operações transacionais de estoque.
 - `admin/FrontendUserController`, `AdminUserService`, `ApiErrors`: usuários e erros da API atual.
 - `MovementsController` e `MovementService`: a API de pastilhas registra movimentos por motivo ativo, identifica o autor pela sessão e bloqueia a pastilha durante a atualização. O contrato não recebe a versão vista pelo cliente.
-- `controller/UserController` e `service/UserService`: API legada `/user`, com regras diferentes.
+- `controller/UserController` e `service/UserService`: API de domínio `/users`, com aliases em `/user` e regras diferentes da API administrativa.
 - `entities`, `repository`, `seed/DatabaseSeeder`: modelo legado, usuários compartilhados e dados iniciais.
 - `backend/src/main/resources`, `compose.yaml`, Dockerfiles e `scripts/start-local.ps1`: configuração, perfis e execução.
 
@@ -82,13 +82,17 @@ Fluxo da API anterior /api/inventory: login fornece JWT; frontend consulta perfi
 - O histórico expõe `changes` como lista de linhas. `reportData.movementAmount` depende dos textos `Entrada de ... unidade(s): ...` e `Saída de ... unidade(s): ...`, inclusive quantidades em notação BigDecimal. Mudar esse formato exige analisar dados já persistidos e testes de compatibilidade.
 - Relatório mensal exclui cadastro e edição direta de quantidade. Gráfico de categorias conta produtos, não unidades, e inclui saldo zero. Agrupamento mensal usa São Paulo e filtros usam categoria atual.
 
+### Rotas de domínio
+
+- `/manufacturers`, `/suppliers` e `/users` usam GET/POST na coleção e GET/PUT/DELETE em `/{id}`. As rotas singulares anteriores, inclusive as buscas por POST, continuam disponíveis como aliases de compatibilidade fora do OpenAPI. Os aliases de CRUD compartilham handlers com as rotas canônicas. O frontend usa os caminhos plurais nos cadastros de fabricantes e fornecedores, e o proxy Vite aceita os caminhos novos e anteriores.
+
 ### Autenticação e usuários
 
 - `JwtConfig/JwtService`: HS256, chave Base64 de exatamente 32 bytes, validação de emissor e tempo; subject por e-mail. Validade configurada atualmente em 900 segundos.
-- `SecurityConfig`: `/api/public/**` público; `/api/admin/**` e `/user`/`/user/**` exigem ADMIN; Swagger UI e OpenAPI são públicos; demais requisições exigem autenticação. Contas e autoridades são relidas do banco em cada JWT.
+- `SecurityConfig`: `/api/public/**` público; `/api/admin/**`, `/users`/`/users/**` e `/user`/`/user/**` exigem ADMIN; Swagger UI e OpenAPI são públicos; demais requisições exigem autenticação. Contas e autoridades são relidas do banco em cada JWT.
 - Senhas usam BCrypt e nunca são retornadas: `User.password` é somente de entrada e `UserView` não a inclui.
 - `AdminUserService`: papéis externos `Admin`/`Operator`, internos `ADMIN`/`OPERATOR`; e-mail normalizado e único sem diferenciar caixa; nome até 120, e-mail até 60, status obrigatório. Senha nova tem mínimo de 8 caracteres e máximo de 72 bytes UTF-8; vazia/ausente na edição mantém a anterior.
-- Pela API administrativa, impedir autoexclusão, autodesativação e remoção do próprio papel Admin. Essas garantias **não se aplicam automaticamente** à API legada; não documentá-la como equivalente.
+- Pela API administrativa, impedir autoexclusão, autodesativação e remoção do próprio papel Admin. Essas garantias **não se aplicam automaticamente** à API de domínio `/users` nem aos seus aliases.
 - `api.ts`: token em `sessionStorage` sob `istock.accessToken`; JSON e Bearer centralizados; login não envia Bearer. Em 401, limpar somente o token ainda correspondente à requisição; 403 não encerra sessão.
 - `AuthGate`: revalidar ao focar e a cada minuto, desmontar a área autenticada e descartar seus dados ao sair ou expirar. Logout não revoga token no servidor; troca de senha também não implementa revogação.
 - Relatórios e usuários são exibidos a Admin; Operator pode consultar e modificar estoque pela API. Ocultar navegação não substitui autorização no backend.

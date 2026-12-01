@@ -9,6 +9,9 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -41,6 +44,125 @@ class FrontendIntegrationTests {
         var match = Pattern.compile("\"accessToken\":\"([^\"]+)\"").matcher(response.body());
         assertTrue(match.find(), response.body());
         return match.group(1);
+    }
+
+    @Test
+    void catalogCrudSharesRecordsWithLegacyRoutes() throws Exception {
+        String token = createRouteTestSession("catalog-routes@example.com", "OPERATOR");
+        assertRouteCrud("/manufacturers", "/manufacturer", "Manufacturer", token,
+                """
+                {"name":"Route manufacturer","contact":"Initial contact"}
+                """, """
+                {"name":"Updated manufacturer","contact":"New contact"}
+                """);
+        assertRouteCrud("/suppliers", "/supplier", "Supplier", token,
+                """
+                {"name":"Route supplier","contact":"Initial contact","pastilles":[]}
+                """, """
+                {"name":"Updated supplier","contact":"New contact","pastilles":[]}
+                """);
+
+        var invalid = request("POST", "/suppliers", token, """
+                {"name":"Invalid supplier","contact":"Contact","pastilles":[{"id":9223372036854775807}]}
+                """);
+        assertEquals(400, invalid.statusCode(), invalid.body());
+        assertEquals("One or more pastilles were not found", json.readTree(invalid.body()).get("message").asText());
+    }
+
+    @Test
+    void userCrudAndLegacyRoutesRequireAdmin() throws Exception {
+        String adminToken = createRouteTestSession("admin-routes@example.com", "ADMIN");
+        String operatorToken = createRouteTestSession("operator-routes@example.com", "OPERATOR");
+        String body = """
+                {"name":"Route user","email":"created-by-routes@example.com","role":"OPERATOR","password":"password123"}
+                """;
+
+        for (String base : List.of("/users", "/user")) {
+            boolean legacy = base.equals("/user");
+            assertEquals(403, request("GET", base, operatorToken, null).statusCode());
+            assertEquals(403, request("GET", base + "/1", operatorToken, null).statusCode());
+            assertEquals(403, request("POST", base + (legacy ? "/createUser" : ""), operatorToken, body).statusCode());
+            assertEquals(403, request("PUT", base + (legacy ? "/updateUser/1" : "/1"), operatorToken, body).statusCode());
+            assertEquals(403, request("DELETE", base + (legacy ? "/deleteUser/1" : "/1"), operatorToken, null).statusCode());
+        }
+        assertEquals(403, request("POST", "/user/fetchUser", operatorToken, body).statusCode());
+
+        assertRouteCrud("/users", "/user", "User", adminToken, body, """
+                {"name":"Updated user","email":"created-by-routes@example.com"}
+                """);
+        var duplicate = request("POST", "/users", adminToken, body.replace(
+                "created-by-routes@example.com", "operator-routes@example.com"));
+        assertEquals(409, duplicate.statusCode(), duplicate.body());
+        assertEquals("USER_ALREADY_EXISTS", json.readTree(duplicate.body()).get("error").asText());
+    }
+
+    @Test
+    void openApiShowsCanonicalCrudAndKeepsOtherDomains() throws Exception {
+        var response = request("GET", "/v3/api-docs", null, null);
+        assertEquals(200, response.statusCode(), response.body());
+        var paths = json.readTree(response.body()).get("paths");
+        for (String base : List.of("/manufacturers", "/suppliers", "/users")) {
+            String item = base + "/{id}";
+            assertEquals(Set.of(base, item), paths.propertyNames().stream()
+                    .filter(path -> path.equals(base) || path.startsWith(base + "/"))
+                    .collect(Collectors.toSet()));
+            assertEquals(Set.of("get", "post"), paths.get(base).propertyNames());
+            assertEquals(Set.of("get", "put", "delete"), paths.get(item).propertyNames());
+        }
+        for (String base : List.of("/manufacturer", "/supplier", "/user")) {
+            assertFalse(paths.propertyNames().stream().anyMatch(path -> path.equals(base) || path.startsWith(base + "/")));
+        }
+        for (String path : List.of("/pastilles", "/api/admin/users", "/api/inventory", "/pastilles/categories")) {
+            assertTrue(paths.has(path), path);
+        }
+    }
+
+    private String createRouteTestSession(String email, String role) throws Exception {
+        User user = new User();
+        user.setName("Route test account");
+        user.setEmail(email);
+        user.setRole(role);
+        user.setPassword(encoder.encode("password123"));
+        users.saveAndFlush(user);
+        return login(email, "password123");
+    }
+
+    private void assertRouteCrud(String base, String legacy, String resource, String token,
+                                 String createBody, String updateBody) throws Exception {
+        assertEquals(401, request("GET", base, null, null).statusCode());
+        assertEquals(401, request("GET", legacy, null, null).statusCode());
+        assertEquals(400, request("POST", base, token, "{").statusCode());
+        var created = request("POST", base, token, createBody);
+        assertEquals(201, created.statusCode(), created.body());
+        assertFalse(json.readTree(created.body()).has("password"));
+        long id = json.readTree(created.body()).get("id").asLong();
+        String item = base + "/" + id;
+        String legacyItem = legacy + "/" + id;
+
+        var list = request("GET", base, token, null);
+        assertEquals(200, list.statusCode(), list.body());
+        assertTrue(json.readTree(list.body()).valueStream().anyMatch(row -> row.get("id").asLong() == id));
+        assertEquals(list, request("GET", legacy, token, null));
+        var fetched = request("GET", item, token, null);
+        assertEquals(200, fetched.statusCode(), fetched.body());
+        assertEquals(fetched, request("GET", legacyItem, token, null));
+        assertEquals(fetched, request("POST", legacy + "/fetch" + resource, token, createBody));
+
+        var updated = request("PUT", item, token, updateBody);
+        assertEquals(200, updated.statusCode(), updated.body());
+        assertEquals(json.readTree(updateBody).get("name"), json.readTree(updated.body()).get("name"));
+        assertEquals(updated, request("GET", legacyItem, token, null));
+        assertEquals(200, request("DELETE", legacy + "/delete" + resource + "/" + id, token, null).statusCode());
+        assertEquals(404, request("GET", item, token, null).statusCode());
+
+        var legacyCreated = request("POST", legacy + "/create" + resource, token, createBody);
+        assertEquals(201, legacyCreated.statusCode(), legacyCreated.body());
+        long legacyId = json.readTree(legacyCreated.body()).get("id").asLong();
+        var legacyUpdated = request("PUT", legacy + "/update" + resource + "/" + legacyId, token, updateBody);
+        assertEquals(200, legacyUpdated.statusCode(), legacyUpdated.body());
+        assertEquals(legacyUpdated, request("GET", base + "/" + legacyId, token, null));
+        assertEquals(200, request("DELETE", base + "/" + legacyId, token, null).statusCode());
+        assertEquals(404, request("GET", legacy + "/" + legacyId, token, null).statusCode());
     }
 
     @Test
@@ -142,6 +264,11 @@ class FrontendIntegrationTests {
         assertEquals(1, listed.get("pastilleCount").asLong());
         String deleteMaker = "/manufacturer/deleteManufacturer/" + maker.getId();
         String deleteVendor = "/supplier/deleteSupplier/" + vendor.getId();
+        for (String path : List.of("/manufacturers/" + maker.getId(), "/suppliers/" + vendor.getId())) {
+            var linked = request("DELETE", path, token, null);
+            assertEquals(409, linked.statusCode(), linked.body());
+            assertTrue(json.readTree(linked.body()).get("message").asText().contains("Remove the pastille links"));
+        }
         assertEquals(409, request("DELETE", deleteMaker, token, null).statusCode());
         assertEquals(409, request("DELETE", deleteVendor, token, null).statusCode());
         String customEntry = """
