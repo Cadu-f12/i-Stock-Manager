@@ -7,6 +7,7 @@ import com.istock.system.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -59,7 +60,7 @@ public class UserController {
     @ApiResponse(responseCode = "409", description = "Email already in use")
     @PostMapping({"/users", "/user/createUser"})
     @ResponseStatus(HttpStatus.CREATED)
-    public UserView createUser(@RequestBody UserInput input, Authentication authentication) {
+    public UserView createUser(@Valid @RequestBody UserInput input, Authentication authentication) {
         return userAdministration.save(null, input, authenticatedUserId(authentication));
     }
 
@@ -77,7 +78,7 @@ public class UserController {
     @ApiResponse(responseCode = "404", description = "User not found")
     @ApiResponse(responseCode = "409", description = "Email already in use or prohibited self-modification")
     @PutMapping({"/users/{id}", "/user/updateUser/{id}"})
-    public UserView updateUser(@PathVariable long id, @RequestBody UserInput input,
+    public UserView updateUser(@PathVariable long id, @Valid @RequestBody UserInput input,
                                Authentication authentication) {
         return userAdministration.save(id, input, authenticatedUserId(authentication));
     }

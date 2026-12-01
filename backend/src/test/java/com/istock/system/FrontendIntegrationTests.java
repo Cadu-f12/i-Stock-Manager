@@ -101,6 +101,37 @@ class FrontendIntegrationTests {
     }
 
     @Test
+    void requestValidationAndLegacyLookups() throws Exception {
+        String operator = createRouteTestSession("validation-operator@example.com", "OPERATOR");
+        String admin = createRouteTestSession("validation-admin@example.com", "ADMIN");
+        for (String path : List.of("/manufacturers", "/suppliers")) {
+            for (String body : List.of("{}", "{\"name\":\"Valid\",\"contact\":\" \"}",
+                    "{\"name\":\"" + "x".repeat(121) + "\",\"contact\":\"Contact\"}",
+                    "{\"id\":0,\"name\":\"Valid\",\"contact\":\"Contact\"}",
+                    "{\"name\":\"Valid\",\"contact\":\"Contact\",\"pastilles\":[{\"id\":0}]}")) {
+                Result invalid = request("POST", path, operator, body);
+                assertEquals(400, invalid.statusCode(), invalid.body());
+                assertEquals("VALIDATION_ERROR", json.readTree(invalid.body()).get("error").asText());
+            }
+            Result created = request("POST", path, operator,
+                    "{\"name\":\"Validation partner\",\"contact\":\"Contact\"}");
+            assertEquals(201, created.statusCode(), created.body());
+            long id = json.readTree(created.body()).get("id").asLong();
+            assertEquals(400, request("PUT", path + "/" + id, operator,
+                    "{\"name\":\"Valid\",\"contact\":\"\"}").statusCode());
+            String legacy = path.equals("/manufacturers") ? "/manufacturer/fetchManufacturer" : "/supplier/fetchSupplier";
+            assertEquals(200, request("POST", legacy, operator,
+                    "{\"name\":\"Validation partner\"}").statusCode());
+        }
+        Result login = request("POST", "/api/public/auth/login", null, "{\"email\":\" \",\"password\":\"\"}");
+        assertEquals(400, login.statusCode(), login.body());
+        assertEquals("VALIDATION_ERROR", json.readTree(login.body()).get("error").asText());
+        Result user = request("POST", "/users", admin, "{\"name\":\" \",\"email\":\"a@example.com\",\"active\":true,\"role\":\"Admin\",\"password\":\"password123\"}");
+        assertEquals(400, user.statusCode(), user.body());
+        assertEquals("VALIDATION_ERROR", json.readTree(user.body()).get("error").asText());
+    }
+
+    @Test
     void userCrudAndLegacyRoutesRequireAdmin() throws Exception {
         String adminToken = createRouteTestSession("admin-routes@example.com", "ADMIN");
         String operatorToken = createRouteTestSession("operator-routes@example.com", "OPERATOR");

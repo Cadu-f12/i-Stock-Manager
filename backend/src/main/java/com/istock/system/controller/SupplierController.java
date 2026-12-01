@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -50,7 +51,7 @@ public class SupplierController {
     @ApiResponse(responseCode = "201", description = "Supplier created")
     @ApiResponse(responseCode = "400", description = "One or more pastilles were not found", content = @Content(schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "401", description = "Authentication required")
-    public ResponseEntity<SupplierResponseDTO> createSupplier(@RequestBody SupplierRequestDTO dto) {
+    public ResponseEntity<SupplierResponseDTO> createSupplier(@Valid @RequestBody SupplierRequestDTO dto) {
         SupplierResponseDTO response =  supplierService.createSupplier(dto);
 
         return ResponseEntity
@@ -73,7 +74,7 @@ public class SupplierController {
     @ApiResponse(responseCode = "400", description = "One or more pastilles were not found", content = @Content(schema = @Schema(implementation = ApiError.class)))
     @ApiResponse(responseCode = "401", description = "Authentication required")
     @ApiResponse(responseCode = "404", description = "Supplier not found", content = @Content(schema = @Schema(implementation = ApiError.class)))
-    public SupplierResponseDTO updateManufacturer(@PathVariable Long id, @RequestBody SupplierRequestDTO dto) {
+    public SupplierResponseDTO updateManufacturer(@PathVariable Long id, @Valid @RequestBody SupplierRequestDTO dto) {
 
         return supplierService.updateSupplier(id, dto);
     }

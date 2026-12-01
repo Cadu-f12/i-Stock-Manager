@@ -8,6 +8,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
@@ -22,7 +26,13 @@ public class AdminUserService {
         }
     }
 
-    public record UserInput(String name, String email, Boolean active, String role, String password) {}
+    public record UserInput(
+            @NotBlank @Size(max = 120) String name,
+            @NotBlank @Size(max = 60) String email,
+            @NotNull Boolean active,
+            @NotBlank @Pattern(regexp = "Admin|Operator") String role,
+            String password
+    ) {}
 
     private final UserRepository users;
     private final PasswordEncoder encoder;

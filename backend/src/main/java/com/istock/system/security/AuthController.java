@@ -2,6 +2,7 @@ package com.istock.system.security;
 
 import com.istock.system.dtos.request.LoginRequest;
 import com.istock.system.dtos.response.LoginResponse;
+import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -44,7 +45,7 @@ public class AuthController {
     @ApiResponse(responseCode = "200", description = "Authentication succeeded")
     @ApiResponse(responseCode = "401", description = "Invalid credentials")
     public ResponseEntity<LoginResponse> login(
-            @RequestBody LoginRequest request
+            @Valid @RequestBody LoginRequest request
     ) {
         Authentication authentication =
                 authenticationManager.authenticate(

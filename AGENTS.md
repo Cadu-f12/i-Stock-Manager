@@ -74,6 +74,7 @@ Para alto impacto, aprofunde dependências, compatibilidade, migração e regres
 
 ### Rotas de domínio
 
+- Cadastros e edições de fabricantes e fornecedores exigem nome e contato não vazios com até 120 caracteres e IDs informados positivos; buscas antigas aceitam somente nome. Login exige e-mail e senha não vazios. As falhas de Jakarta Validation retornam HTTP 400 em `ApiError` com código `VALIDATION_ERROR`.
 - `/manufacturers`, `/suppliers` e `/users` usam GET/POST na coleção e GET/PUT/DELETE em `/{id}`. As rotas singulares anteriores, inclusive as buscas por POST, continuam disponíveis como aliases de compatibilidade fora do OpenAPI. Os aliases de CRUD compartilham handlers com as rotas canônicas. O frontend usa os caminhos plurais nos cadastros de fabricantes e fornecedores, e o proxy Vite aceita os caminhos novos e anteriores.
 
 ### Autenticação e usuários

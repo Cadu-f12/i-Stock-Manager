@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -42,7 +43,7 @@ public class ManufacturerController {
     @PostMapping({"/manufacturers", "/manufacturer/createManufacturer"})
     @Operation(summary = "Create manufacturer")
     @ApiResponse(responseCode = "201", description = "Manufacturer created")
-    public ResponseEntity<ManufacturerResponseDTO> createManufacturer(@RequestBody ManufacturerRequestDTO dto) {
+    public ResponseEntity<ManufacturerResponseDTO> createManufacturer(@Valid @RequestBody ManufacturerRequestDTO dto) {
         ManufacturerResponseDTO response =  manufacturerService.createManufacturer(dto);
 
         return ResponseEntity
@@ -62,7 +63,7 @@ public class ManufacturerController {
     @Operation(summary = "Update manufacturer")
     @ApiResponse(responseCode = "200", description = "Manufacturer updated")
     @ApiResponse(responseCode = "404", description = "Manufacturer not found", content = @Content(schema = @Schema(implementation = com.istock.system.dtos.response.ApiError.class)))
-    public ManufacturerResponseDTO updateManufacturer(@PathVariable Long id, @RequestBody ManufacturerRequestDTO dto) {
+    public ManufacturerResponseDTO updateManufacturer(@PathVariable Long id, @Valid @RequestBody ManufacturerRequestDTO dto) {
 
         return manufacturerService.updateManufacturer(id, dto);
     }
