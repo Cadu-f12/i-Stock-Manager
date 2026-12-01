@@ -1,10 +1,13 @@
 package com.istock.system.service;
 
 import com.istock.system.dtos.request.RegistryPastilleRequest;
+import com.istock.system.dtos.request.CategorySelection;
 import com.istock.system.dtos.request.UpdatePastilleRequest;
 import com.istock.system.dtos.response.*;
 import com.istock.system.entities.Manufacturer;
 import com.istock.system.entities.Pastille;
+import com.istock.system.entities.PastilleSkuSequence;
+import com.istock.system.entities.Supplier;
 import com.istock.system.exception.ManufacturerNotFound;
 import com.istock.system.exception.PastilleAlreadyExists;
 import com.istock.system.exception.PastilleNotFound;
@@ -12,23 +15,28 @@ import com.istock.system.mapper.PastilleMapper;
 import com.istock.system.repository.MovementRepository;
 import com.istock.system.repository.ManufacturerRepository;
 import com.istock.system.repository.PastilleRepository;
+import com.istock.system.repository.PastilleSkuSequenceRepository;
+import com.istock.system.repository.PastilleCategoryRepository;
+import com.istock.system.repository.SupplierRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigInteger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import com.istock.system.dtos.request.CategorySelection;
-import com.istock.system.repository.PastilleCategoryRepository;
-import com.istock.system.entities.Supplier;
-import com.istock.system.repository.SupplierRepository;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class PastilleService {
 
+    private static final Pattern GENERATED_SKU_PATTERN = Pattern.compile("^SKU-(\\d+)$");
+
     private final PastilleRepository pastilleRepository;
+    private final PastilleSkuSequenceRepository skuSequenceRepository;
     private final ManufacturerRepository manufacturerRepository;
     private final SupplierRepository supplierRepository;
     private final PastilleCategoryRepository categories;
@@ -37,6 +45,7 @@ public class PastilleService {
 
     public PastilleService(
             PastilleRepository pastilleRepository,
+            PastilleSkuSequenceRepository skuSequenceRepository,
             ManufacturerRepository manufacturerRepository,
             SupplierRepository supplierRepository,
             PastilleCategoryRepository categories,
@@ -44,6 +53,7 @@ public class PastilleService {
             PastilleMapper mapper
     ) {
         this.pastilleRepository = pastilleRepository;
+        this.skuSequenceRepository = skuSequenceRepository;
         this.manufacturerRepository = manufacturerRepository;
         this.supplierRepository = supplierRepository;
         this.categories = categories;
@@ -71,9 +81,12 @@ public class PastilleService {
 
     @Transactional
     public PastilleListDTO registerPastille(RegistryPastilleRequest body) {
-        if (pastilleRepository.existsBySkuCode(body.skuCode())) {
+        String skuCode = body.skuCode();
+        if (skuCode == null || skuCode.isBlank()) {
+            skuCode = generateSkuCode();
+        } else if (Boolean.TRUE.equals(pastilleRepository.existsBySkuCode(skuCode))) {
             throw new PastilleAlreadyExists(
-                    "A pastille with SKU code '" + body.skuCode() + "' already exists."
+                    "A pastille with SKU code '" + skuCode + "' already exists."
             );
         }
 
@@ -83,7 +96,7 @@ public class PastilleService {
                 ));
 
         Pastille pastille = pastilleRepository.save(new Pastille(
-                body.skuCode(),
+                skuCode,
                 body.description(),
                 body.minimumStockLevel(),
                 0,
@@ -95,6 +108,31 @@ public class PastilleService {
         updateCategory(pastille, body.category());
         updateSuppliers(pastille, body.supplierIds());
         return mapper.toListDTO(pastille);
+    }
+
+    private String generateSkuCode() {
+        PastilleSkuSequence sequenceCounter = skuSequenceRepository.findByIdForUpdate(1L)
+                .orElseThrow(() -> new IllegalStateException("Pastille SKU sequence was not initialized."));
+        BigInteger highestExistingSequence = pastilleRepository.findAllSkuCodes().stream()
+                .map(GENERATED_SKU_PATTERN::matcher)
+                .filter(Matcher::matches)
+                .map(matcher -> new BigInteger(matcher.group(1)))
+                .max(BigInteger::compareTo)
+                .orElse(BigInteger.ZERO);
+
+        BigInteger sequence = sequenceCounter.getLastSequence().max(highestExistingSequence).add(BigInteger.ONE);
+        while (true) {
+            String digits = sequence.toString();
+            String candidate = "SKU-" + "0".repeat(Math.max(0, 3 - digits.length())) + digits;
+            if (candidate.length() > 30) {
+                throw new PastilleAlreadyExists("Could not generate a unique SKU code within the supported length.");
+            }
+            if (!Boolean.TRUE.equals(pastilleRepository.existsBySkuCode(candidate))) {
+                sequenceCounter.setLastSequence(sequence);
+                return candidate;
+            }
+            sequence = sequence.add(BigInteger.ONE);
+        }
     }
 
     private void updateCategory(Pastille pastille, CategorySelection selection) {

@@ -96,6 +96,10 @@ dialog { background: var(--surface); border: 1px solid var(--border); border-rad
 .pastille-suppliers legend { font-weight: 600; }
 dialog .pastille-suppliers label { display: flex; align-items: center; gap: 8px; padding-block: 4px; }
 .pastille-suppliers input { width: auto; }
+.pastille-sku-options { margin: 0; min-width: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 12px; }
+.pastille-sku-options legend { font-weight: 600; }
+dialog .pastille-sku-options label { display: flex; align-items: center; gap: 8px; padding-block: 4px; }
+dialog .pastille-sku-options input { width: auto; padding: 0; margin: 0; flex: none; }
 .pastilles-table th, .pastilles-table td { text-align: center; }
 .stock-control { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
 .stock-control .quantity { min-width: 32px; text-align: center; font-variant-numeric: tabular-nums; }

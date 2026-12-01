@@ -75,6 +75,7 @@ Para alto impacto, aprofunde dependências, compatibilidade, migração e regres
 ### Rotas de domínio
 
 - Escreva em inglês as mensagens de erro produzidas pela API, incluindo as mensagens de validação dos campos.
+- `POST /pastilles` aceita `sku_code` omitido, nulo ou em branco e gera o próximo código global `SKU-NNN` a partir do maior número entre o contador persistido e os SKUs numéricos existentes; mantém ao menos três dígitos, não reutiliza números após exclusões, verifica unicidade e preserva a restrição única do banco. O contador em `pastille_sku_sequence` é bloqueado durante a geração para serializar chamadas concorrentes. SKU informado manualmente continua validado por duplicidade. O formulário de criação seleciona a geração automática por padrão e omite a chave no POST; só envia o código digitado no modo manual.
 
 - Cadastros e edições de fabricantes e fornecedores exigem nome e contato não vazios com até 120 caracteres e IDs informados positivos; buscas antigas aceitam somente nome. Login exige e-mail e senha não vazios. As falhas de Jakarta Validation retornam HTTP 400 em `ApiError` com código `VALIDATION_ERROR`.
 - `/manufacturers`, `/suppliers` e `/users` usam GET/POST na coleção e GET/PUT/DELETE em `/{id}`. As rotas singulares anteriores, inclusive as buscas por POST, continuam disponíveis como aliases de compatibilidade fora do OpenAPI. Os aliases de CRUD compartilham handlers com as rotas canônicas. O frontend usa os caminhos plurais nos cadastros de fabricantes e fornecedores, e o proxy Vite aceita os caminhos novos e anteriores.
@@ -97,6 +98,7 @@ Para alto impacto, aprofunde dependências, compatibilidade, migração e regres
 - Seed depende de `--seed`, preserva conta inicial existente e completa cadastros de demonstração ausentes e limita os movimentos de exemplo às pastilhas criadas nessa execução; não cria produtos no estoque anterior. Compose/script Windows habilitam seed por padrão.
 - MySQL em `mysql_data` e H2 em `backend/.local` são bases independentes. Não apagar dados para resolver erro de ambiente; planejar backup/migração para alterações de esquema.
 - `ddl-auto=update` não equivale a migração versionada. Flyway existe como dependência, mas não há scripts de migração identificados.
+- `pastille_sku_sequence` mantém a numeração dos SKUs gerados mesmo após exclusão de uma pastilha; sua estrutura é criada pelo Hibernate em ambientes com `ddl-auto=update`.
 - Não versionar `.env`, chaves, tokens, dados locais ou dumps privados. Não reproduzir os valores fixos do perfil `local` em documentação. Separar sua correção de tarefas exclusivamente documentais.
 - Preserve os formatos JSON e rotas enumerados em `DESENVOLVIMENTO.md`, inclusive nomes de papéis e erros com `message`. A exclusão de pastilha pertence ao domínio `/pastilles`. Não inventar refresh token ou exportação de relatórios.
 

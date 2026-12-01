@@ -1,14 +1,12 @@
 package com.istock.system.dtos.request;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.util.Set;
 import jakarta.validation.constraints.NotNull;
 
 public record RegistryPastilleRequest(
-        @NotBlank(message = "SKU code must not be blank.")
         @JsonProperty("sku_code")
         String skuCode,
 

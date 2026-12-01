@@ -225,6 +225,8 @@ A interface usa `/users` e `GET /api/auth/me`. As regras de administração tamb
 
 Os endereços #produtos e #estoque abrem a mesma lista. O proxy Vite encaminha as rotas de domínio e os aliases anteriores ao backend.
 
+`POST /pastilles` recebe os dados da pastilha e retorna o cadastro com HTTP 201. `sku_code` é opcional: quando omitido, nulo ou em branco, o backend gera o próximo código global no formato `SKU-001`, a partir do maior número entre o contador persistido e os SKUs numéricos existentes. O código mantém pelo menos três dígitos. O contador persistido mantém a sequência após exclusões e serializa gerações concorrentes; o JPA cria a tabela `pastille_sku_sequence` com `ddl-auto=update`. Um SKU informado manualmente continua sujeito à verificação de duplicidade. O formulário de cadastro omite a chave no modo automático, selecionado por padrão, e envia o código preenchido quando o usuário escolhe o modo manual.
+
 | Método e rota | Contrato |
 | --- | --- |
 | GET /reason-movement | Lista motivos; o filtro opcional `is_active=true/false` seleciona a situação. Cada resposta de motivo contém `id`, `description` e `type`. |

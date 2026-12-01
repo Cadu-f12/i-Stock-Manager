@@ -9,6 +9,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import java.math.BigInteger;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -20,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class FrontendIntegrationTests {
     @Autowired com.istock.system.repository.ManufacturerRepository manufacturers;
     @Autowired com.istock.system.repository.SupplierRepository suppliers;
+    @Autowired com.istock.system.repository.PastilleSkuSequenceRepository skuSequences;
     @Autowired tools.jackson.databind.ObjectMapper json;
     @Autowired com.istock.system.schema.MovementReasonSchemaUpdate movementSchema;
     @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
@@ -238,6 +240,77 @@ class FrontendIntegrationTests {
         for (String path : List.of("/pastilles", "/api/auth/me", "/pastilles/categories")) {
             assertTrue(paths.has(path), path);
         }
+        var requestBodySchema = paths.get("/pastilles").get("post")
+                .get("requestBody").get("content").get("application/json").get("schema");
+        var pastilleRequestSchema = requestBodySchema.has("$ref")
+                ? json.readTree(response.body()).get("components").get("schemas")
+                    .get(requestBodySchema.get("$ref").asText().substring(requestBodySchema.get("$ref").asText().lastIndexOf('/') + 1))
+                : requestBodySchema;
+        assertTrue(pastilleRequestSchema.path("properties").has("sku_code"));
+        assertFalse(pastilleRequestSchema.path("required").valueStream()
+                .anyMatch(field -> field.asText().equals("sku_code")));
+    }
+
+    @Test
+    void pastilleSkuIsGeneratedWhenMissingOrBlank() throws Exception {
+        String token = createRouteTestSession("pastille-sku-generation@example.com", "OPERATOR");
+        var manufacturer = manufacturers.saveAndFlush(new com.istock.system.entities.Manufacturer(
+                null, null, "SKU generator manufacturer", "Contact", true));
+        BigInteger highestExisting = jdbc.queryForList("SELECT sku_code FROM pastilles", String.class).stream()
+                .map(code -> Pattern.compile("^SKU-(\\d+)$").matcher(code))
+                .filter(java.util.regex.Matcher::matches)
+                .map(matcher -> new BigInteger(matcher.group(1)))
+                .max(BigInteger::compareTo)
+                .orElse(BigInteger.ZERO);
+        highestExisting = highestExisting.max(skuSequences.findById(1L)
+                .map(com.istock.system.entities.PastilleSkuSequence::getLastSequence)
+                .orElse(BigInteger.ZERO));
+        assertEquals(BigInteger.ZERO, highestExisting);
+        String commonFields = "\"description\":\"Generated SKU test\",\"minimum_stock_level\":1,\"manufacturer_id\":"
+                + manufacturer.getId();
+
+        Result firstGenerated = request("POST", "/pastilles", token, "{" + commonFields + "}");
+        assertEquals(201, firstGenerated.statusCode(), firstGenerated.body());
+        assertEquals("SKU-001", json.readTree(firstGenerated.body()).get("sku_code").asText());
+
+        BigInteger manualSequence = highestExisting.add(BigInteger.ONE).max(BigInteger.valueOf(998)).add(BigInteger.ONE);
+        String manualSku = formatSku(manualSequence);
+        Result manual = request("POST", "/pastilles", token,
+                "{\"sku_code\":\"" + manualSku + "\"," + commonFields + "}");
+        assertEquals(201, manual.statusCode(), manual.body());
+        assertEquals(manualSku, json.readTree(manual.body()).get("sku_code").asText());
+
+        List<String> skuFields = List.of(
+                "\"sku_code\":null,",
+                "\"sku_code\":\"\",",
+                "\"sku_code\":\"   \","
+        );
+        long lastGeneratedId = -1L;
+        for (int index = 0; index < skuFields.size(); index++) {
+            Result generated = request("POST", "/pastilles", token,
+                    "{" + skuFields.get(index) + commonFields + "}");
+            assertEquals(201, generated.statusCode(), generated.body());
+            assertEquals(formatSku(manualSequence.add(BigInteger.valueOf(index + 1L))),
+                    json.readTree(generated.body()).get("sku_code").asText());
+            lastGeneratedId = json.readTree(generated.body()).get("id").asLong();
+        }
+
+        assertEquals(204, request("DELETE", "/pastilles/" + lastGeneratedId, token, null).statusCode());
+        Result afterDelete = request("POST", "/pastilles", token,
+                "{" + commonFields + "}");
+        assertEquals(201, afterDelete.statusCode(), afterDelete.body());
+        assertEquals(formatSku(manualSequence.add(BigInteger.valueOf(4))),
+                json.readTree(afterDelete.body()).get("sku_code").asText());
+
+        Result duplicateManual = request("POST", "/pastilles", token,
+                "{\"sku_code\":\"" + manualSku + "\"," + commonFields + "}");
+        assertEquals(409, duplicateManual.statusCode(), duplicateManual.body());
+        assertEquals("PASTILLE_ALREADY_EXISTS", json.readTree(duplicateManual.body()).get("error").asText());
+    }
+
+    private String formatSku(BigInteger sequence) {
+        String digits = sequence.toString();
+        return "SKU-" + "0".repeat(Math.max(0, 3 - digits.length())) + digits;
     }
 
     private String createRouteTestSession(String email, String role) throws Exception {

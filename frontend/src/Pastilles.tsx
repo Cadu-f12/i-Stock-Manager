@@ -29,6 +29,8 @@ function PastilleDialog({ action, close, saved }: { action: Action; close: () =>
   const [history, setHistory] = useState<Movement[]>([])
   const [reasonId, setReasonId] = useState('')
   const [customText, setCustomText] = useState('')
+  const [skuMode, setSkuMode] = useState<'automatic' | 'manual'>('automatic')
+  const [manualSku, setManualSku] = useState('')
   const customEntry = action.kind === 'move' && action.direction === 'IN' && reasonId === 'custom'
   const reasonMenu = useRef<HTMLDetailsElement>(null)
   const [attempt, setAttempt] = useState(0)
@@ -88,9 +90,12 @@ function PastilleDialog({ action, close, saved }: { action: Action; close: () =>
         saved('Movimentação registrada.')
       } else if (action.kind === 'new' || action.kind === 'edit') {
         const fields = { category: { id: Number(value('category')) || null }, supplier_ids: form.getAll('supplier').map(Number), description: value('description'), manufacturer_id: Number(value('manufacturer')), minimum_stock_level: Number(value('minimum')) }
-        if (action.kind === 'new')
-          await domainApi('/pastilles', { method: 'POST', body: JSON.stringify({ ...fields, sku_code: value('sku') }) })
-        else await domainApi(`/pastilles/${action.item.id}`, { method: 'PUT', body: JSON.stringify(fields) })
+        if (action.kind === 'new') {
+          const payload = skuMode === 'manual' ? { ...fields, sku_code: value('sku') } : fields
+          await domainApi('/pastilles', { method: 'POST', body: JSON.stringify(payload) })
+        } else {
+          await domainApi(`/pastilles/${action.item.id}`, { method: 'PUT', body: JSON.stringify(fields) })
+        }
         saved('Pastilha salva.')
       } else if (action.kind === 'deleteCategory') {
         await domainApi(`/pastilles/categories/${action.category.id}`, { method: 'DELETE' })
@@ -176,7 +181,20 @@ function PastilleDialog({ action, close, saved }: { action: Action; close: () =>
         {action.direction === 'OUT' && !reasons.length && <p role="status">Nenhum motivo ativo para esta operação.</p>}
       </>}
       {(action.kind === 'new' || action.kind === 'edit') && <>
-        {action.kind === 'new' && <label>SKU<input name="sku" maxLength={30} required pattern=".*\S.*"/></label>}
+        {action.kind === 'new' && <>
+          <fieldset className="pastille-sku-options">
+            <legend>SKU</legend>
+            <label>
+              <input type="radio" name="sku-mode" value="automatic" checked={skuMode === 'automatic'} onChange={() => setSkuMode('automatic')}/>
+              Gerar SKU automaticamente
+            </label>
+            <label>
+              <input type="radio" name="sku-mode" value="manual" checked={skuMode === 'manual'} onChange={() => setSkuMode('manual')}/>
+              Digitar SKU manualmente
+            </label>
+          </fieldset>
+          {skuMode === 'manual' && <label>SKU<input name="sku" value={manualSku} onChange={e => setManualSku(e.target.value)} maxLength={30} required pattern=".*\S.*"/></label>}
+        </>}
         <label>Descrição<input name="description" maxLength={255} defaultValue={item?.description ?? ''}/></label>
         <label>Fabricante<Select name="manufacturer" required defaultValue={detail?.manufacturer?.id ?? ''}><option value="">Selecione</option>{manufacturers.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</Select></label>
         <label>Categoria<Select name="category" defaultValue={detail?.category?.id ?? ''}>
